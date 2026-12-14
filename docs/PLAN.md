@@ -74,8 +74,10 @@ Validation: CI green, APK installs on an Android device, touch controls work.
   local MariaDB root account is unavailable; the host deploy uses a dedicated database.
   Validation: PHP lint clean, 19/19 API smoke checks, browser sign-up + score save + board refresh
   with no console errors.
-- M3: done. Capacitor project and APK workflow merged (PR #2). Release `v0.1.0` has
-  `BattleCity-v0.1.0-debug.apk`. Release signing not set up. Device playtest pending.
+- M3: done. Capacitor project and APK workflow merged (PR #2). Release `v0.2.0` has
+  `BattleCity-v0.2.0-debug.apk` built from `main` with M2 and the refined sprites; `v0.1.0`
+  remains available. APK API base can be set with the `API_BASE_URL` repository variable.
+  Release signing not set up. Device playtest pending.
 - Local deploy: done. `scripts/deploy-local.ps1` serves `web/` and `/api/` at
   `http://localhost:8090/` (stop with `-Stop`).
 - M4 (host deploy): blocked. FTP to `co542363.tw1.ru` returned `503 Access denied` after the first
