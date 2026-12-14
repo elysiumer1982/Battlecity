@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.elysiumer1982.battlecity",
+  "appName": "BattleCity",
+  "webDir": "web",
+  "android": {
+    "allowMixedContent": false
+  }
+}
