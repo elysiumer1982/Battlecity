@@ -1,23 +1,24 @@
 // Pixel-art sprites, 16x16, drawn facing up and rotated at runtime.
 // Each row lists the left 8 columns; the right 8 are mirrored, so tanks stay symmetric.
-// Letters: . transparent, k outline, B body, b body shade, h highlight, g barrel,
-// G turret accent, x track (replaced by animated T/t), T/t track dark and light.
+// Letters: . transparent, k outline, B hull, b hull shade, c turret, h hatch/highlight,
+// g barrel, m muzzle, x track (replaced by animated T/t), T/t track dark and light.
+// Layout: tracks in columns 0-2 and 13-15, hull in 3-12, turret in 5-10, barrel in 7-8.
 const TANK_HALF = [
+  "......mm",
   ".......g",
-  ".......g",
-  "......kG",
-  ".....kBB",
-  "...kkBBB",
-  "xxxkBBBB",
-  "xxxkBhBB",
-  "xxxkBBBB",
-  "xxxkbBBB",
-  "xxxkBBBB",
-  "xxxkBBBB",
-  "xxxkkkkk",
-  "xxx.....",
-  "xxx.....",
-  "xxx.....",
+  "xxu.kkkg",
+  "xxu.BBBg",
+  "xxuBBhBg",
+  "xxuBBBgg",
+  "xxuBBBcc",
+  "xxuBBdcc",
+  "xxuBBdch",
+  "xxuBBdch",
+  "xxuBBdcc",
+  "xxuBBBcc",
+  "xxuBBBBB",
+  "xxu.Bbbb",
+  "xxu..kkk",
 ];
 
 const EAGLE_HALF = [
@@ -36,12 +37,13 @@ const EAGLE_HALF = [
 ];
 
 const TANK_PALETTE = {
-  player: { k: "#15110a", B: "#f2c94c", b: "#b8900f", h: "#fff3b0", g: "#3d3d3d", G: "#e0a800", T: "#3c2f05", t: "#6d5a12" },
-  basic: { k: "#111111", B: "#a3a3a3", b: "#6e6e6e", h: "#d8d8d8", g: "#444444", G: "#8a8a8a", T: "#333333", t: "#5a5a5a" },
-  fast: { k: "#111111", B: "#e4e9ee", b: "#98a3ad", h: "#ffffff", g: "#3f4a52", G: "#c3ccd4", T: "#3a3f44", t: "#6b747c" },
-  armor: { k: "#0f1a0a", B: "#6f9a3c", b: "#3f5e22", h: "#b5d98a", g: "#2c3d19", G: "#557a2a", T: "#23301a", t: "#44602f" },
+  player: { k: "#15110a", u: "#5a4708", B: "#f2c94c", b: "#b8900f", c: "#ffe066", d: "#a8790a", h: "#fffbe6", g: "#3d3d3d", m: "#6b6b6b", T: "#6d5a12", t: "#b8900f" },
+  basic: { k: "#111111", u: "#333333", B: "#a3a3a3", b: "#6e6e6e", c: "#d8d8d8", d: "#555555", h: "#ffffff", g: "#444444", m: "#6b6b6b", T: "#4a4a4a", t: "#7a7a7a" },
+  fast: { k: "#111111", u: "#3a3f44", B: "#e4e9ee", b: "#98a3ad", c: "#ffffff", d: "#6b747c", h: "#ffffff", g: "#3f4a52", m: "#6b747c", T: "#5a646c", t: "#8f99a2" },
+  armor: { k: "#0f1a0a", u: "#23301a", B: "#6f9a3c", b: "#3f5e22", c: "#a8d46a", d: "#2f4718", h: "#d9f0b0", g: "#2c3d19", m: "#44602f", T: "#35491f", t: "#557a2a" },
 };
 const DAMAGED_BODY = { armor2: "#557a2a", armor1: "#3d5a20" };
+const DAMAGED_TURRET = { armor2: "#6a8f3a", armor1: "#4d6f2a" };
 const EAGLE_PALETTE = { k: "#1b1b1b", Y: "#f2c94c", h: "#fff3b0", s: "#a67c12" };
 const EAGLE_BROKEN = { k: "#1b1b1b", Y: "#8a8a8a", h: "#b5b5b5", s: "#5c5c5c" };
 
@@ -103,11 +105,19 @@ export function tankSprite(type, dir, frame = 0, star = 0, hp = 1) {
   const key = `tank|${type}|${dir}|${frame}|${star}|${hp}`;
   return cached(key, () => {
     const palette = { ...TANK_PALETTE[type] };
-    if (type === "armor" && hp <= 2) palette.B = hp === 2 ? DAMAGED_BODY.armor2 : DAMAGED_BODY.armor1;
+    if (type === "armor" && hp <= 2) {
+      const stage = hp === 2 ? "armor2" : "armor1";
+      palette.B = DAMAGED_BODY[stage];
+      palette.c = DAMAGED_TURRET[stage];
+      palette.b = "#2f4718";
+    }
     if (type === "player") {
       if (star >= 1) palette.g = "#9e9e9e";
       if (star >= 2) palette.g = "#d0d0d0";
-      if (star >= 3) palette.g = "#ffffff";
+      if (star >= 3) {
+        palette.g = "#ffffff";
+        palette.m = "#ffffff";
+      }
     }
     const grid = rotate(animateTracks(TANK_UP, frame), dir);
     return paint(grid, palette);
