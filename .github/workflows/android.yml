@@ -39,6 +39,14 @@ jobs:
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
 
+      - name: Allow haptic feedback
+        run: |
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          if ! grep -q 'android.permission.VIBRATE' "$MANIFEST"; then
+            sed -i 's#</manifest>#    <uses-permission android:name="android.permission.VIBRATE" />\n</manifest>#' "$MANIFEST"
+          fi
+          grep -n 'android.permission.VIBRATE' "$MANIFEST"
+
       - name: Build debug APK
         working-directory: android
         run: |

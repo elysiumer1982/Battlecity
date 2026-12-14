@@ -67,6 +67,16 @@ Leave the variable unset to keep the default relative base (offline play; scores
 
 Release `v0.3.0` was built with `API_BASE_URL` set to the live API; `v0.2.0` is the offline build.
 
+## Haptics
+
+On Android the APK vibrates with the action: a short 22 ms tap when an enemy tank is destroyed, a
+two-pulse pattern when the player loses a life, and a longer rumble when the eagle falls. The CI
+workflow adds `android.permission.VIBRATE` to the generated manifest, because WebView ignores the
+Vibration API without it.
+
+Toggle the feedback with the **Vibration** button under the field or the `V` key; the choice is
+stored in `localStorage`. Browsers without the Vibration API hide the button.
+
 ## Layout
 
 ```
