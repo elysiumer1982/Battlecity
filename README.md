@@ -42,6 +42,16 @@ The game saves a signed-in player's result automatically when a run ends, and sh
 
 Full request/response reference and validation rules: [`docs/API.md`](docs/API.md).
 
+## Android APK
+
+GitHub Actions builds a debug APK on every push to `main` and on tags `v*`; a tag also creates a
+GitHub Release with the APK attached. The game is bundled in the APK and works offline.
+
+To connect the APK to a deployed API, set the repository variable `API_BASE_URL` (Settings →
+Secrets and variables → Actions → Variables) to the absolute API base, for example
+`https://<host>/battlecity/api/`. The workflow writes it into `web/config.js` before packaging.
+Leave the variable unset to keep the default relative base (offline play; scores disabled).
+
 ## Layout
 
 ```

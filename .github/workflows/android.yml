@@ -16,6 +16,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Point the APK at a remote API
+        if: ${{ vars.API_BASE_URL != '' }}
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL }}
+        run: printf 'window.BATTLECITY_API_BASE = "%s";\n' "$API_BASE_URL" > web/config.js
+
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
