@@ -49,4 +49,7 @@ Validation: CI green, APK installs on an Android device, touch controls work.
 
 ## Current status
 
-- M1: in progress
+- M1: web client implemented (3 stages, 3 enemy types, 5 power-ups, lives, touch controls). Validation done: level layout check, 16 logic checks (stage progression, eagle rules, lives/respawn, power-ups, shovel timer, enemy cap), 8 random-play runs with no exceptions, browser screenshot with empty console. Playtest on a phone is still pending (M3).
+- M2: not started
+- M3: not started
+- M4: not started

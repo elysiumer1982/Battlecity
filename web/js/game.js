@@ -1,0 +1,373 @@
+import { TILE, GRID, PLAYER_SPAWN, ENEMY_SPAWNS, BASE_RING, LEVELS, parseLevel } from "./levels.js";
+
+export const FIELD = GRID * TILE;
+export const TANK = 15;
+export const BULLET = 4;
+export const TOTAL_ENEMIES = 20;
+export const POWER_TYPES = ["star", "helmet", "clock", "grenade", "shovel"];
+
+const MAX_ON_FIELD = 4;
+const SPAWN_GAP = 1.6;
+const SPEED = { player: 48, basic: 26, fast: 58, armor: 26 };
+const HP = { basic: 1, fast: 1, armor: 4 };
+const POINTS = { basic: 100, fast: 200, armor: 400 };
+const BULLET_SPEED = { player: 120, basic: 80, fast: 100, armor: 80 };
+// cumulative odds for basic / fast; the rest are armor. Stage 1 is mostly basic tanks.
+const TYPE_MIX = [[0.7, 0.9], [0.5, 0.8], [0.4, 0.7]];
+// the 4th, 11th and 18th enemies carry a power-up
+const DROP_AT = new Set([4, 11, 18]);
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+const SOLID_TANK = new Set(["B", "S", "W", "E"]);
+const SOLID_BULLET = new Set(["B", "S", "E"]);
+
+function hits(x1, y1, s1, x2, y2, s2) {
+  return x1 < x2 + s2 && x1 + s1 > x2 && y1 < y2 + s2 && y1 + s1 > y2;
+}
+
+export class Game {
+  constructor(levels = LEVELS, rng = Math.random) {
+    this.levels = levels;
+    this.rng = rng;
+    this.reset();
+  }
+
+  reset() {
+    this.score = 0;
+    this.lives = 3;
+    this.startStage(0);
+  }
+
+  startStage(index) {
+    this.stage = index;
+    this.grid = parseLevel(this.levels[index], index);
+    this.bullets = [];
+    this.enemies = [];
+    this.powerups = [];
+    this.spawned = 0;
+    this.killed = 0;
+    this.spawnTimer = 0.6;
+    this.spawnIndex = 0;
+    this.frozen = 0;
+    this.shovelTimer = 0;
+    this.shovelTiles = [];
+    this.player = this.makePlayer();
+    this.state = "intro";
+    this.timer = 2.0;
+  }
+
+  makePlayer() {
+    return {
+      type: "player", x: PLAYER_SPAWN.col * TILE, y: PLAYER_SPAWN.row * TILE,
+      dir: 0, star: 0, shield: 0, alive: true, cooldown: 0,
+    };
+  }
+
+  get remainingEnemies() {
+    return TOTAL_ENEMIES - this.killed;
+  }
+
+  update(dt, input = {}) {
+    if (this.state === "intro") {
+      this.timer -= dt;
+      if (this.timer <= 0) this.state = "play";
+      return;
+    }
+    if (this.state === "stageclear") {
+      this.timer -= dt;
+      if (this.timer <= 0) {
+        if (this.stage + 1 < this.levels.length) this.startStage(this.stage + 1);
+        else this.state = "victory";
+      }
+      return;
+    }
+    if (this.state === "dead") {
+      this.timer -= dt;
+      if (this.timer <= 0) {
+        if (this.lives <= 0) this.state = "gameover";
+        else if (!this.blockedTank(this.makePlayer(), PLAYER_SPAWN.col * TILE, PLAYER_SPAWN.row * TILE)) {
+          this.player = this.makePlayer();
+          this.state = "play";
+        } else {
+          this.timer = 0.3;
+        }
+      }
+      return;
+    }
+    if (this.state !== "play") return;
+
+    this.tickTimers(dt);
+    this.updatePlayer(dt, input);
+    this.updateEnemies(dt);
+    this.updateBullets(dt);
+    this.spawnEnemies(dt);
+    this.collectPowerups();
+    if (this.state === "play" && this.killed >= TOTAL_ENEMIES) {
+      this.state = "stageclear";
+      this.timer = 2.0;
+    }
+  }
+
+  tickTimers(dt) {
+    const p = this.player;
+    if (p.shield > 0) p.shield -= dt;
+    if (this.frozen > 0) this.frozen -= dt;
+    if (this.shovelTimer > 0) {
+      this.shovelTimer -= dt;
+      if (this.shovelTimer <= 0) this.restoreBase();
+    }
+    for (const pu of this.powerups) pu.ttl -= dt;
+    this.powerups = this.powerups.filter((pu) => pu.ttl > 0);
+  }
+
+  updatePlayer(dt, input) {
+    const p = this.player;
+    if (!p.alive) return;
+    if (p.cooldown > 0) p.cooldown -= dt;
+    if (input.dir !== null && input.dir !== undefined) {
+      p.dir = input.dir;
+      this.moveTank(p, SPEED.player * dt);
+    }
+    if (input.fire && p.cooldown <= 0 && this.fire(p)) p.cooldown = 0.35;
+  }
+
+  allTanks() {
+    const list = this.enemies.slice();
+    if (this.player.alive) list.push(this.player);
+    return list;
+  }
+
+  tileBlocked(x, y, size, solid) {
+    const c0 = Math.floor(x / TILE), c1 = Math.floor((x + size - 0.001) / TILE);
+    const r0 = Math.floor(y / TILE), r1 = Math.floor((y + size - 0.001) / TILE);
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        if (r < 0 || c < 0 || r >= GRID || c >= GRID) return true;
+        if (solid.has(this.grid[r][c])) return true;
+      }
+    }
+    return false;
+  }
+
+  blockedTank(self, x, y) {
+    if (x < 0 || y < 0 || x + TANK > FIELD || y + TANK > FIELD) return true;
+    if (this.tileBlocked(x, y, TANK, SOLID_TANK)) return true;
+    for (const o of this.allTanks()) {
+      if (o !== self && o.alive && hits(x, y, TANK, o.x, o.y, TANK)) return true;
+    }
+    return false;
+  }
+
+  // Moves a tank forward. When blocked, nudges it onto the grid line so it can pass 1-tile gaps.
+  moveTank(t, dist) {
+    const [dx, dy] = DIRS[t.dir];
+    if (!this.blockedTank(t, t.x + dx * dist, t.y + dy * dist)) {
+      t.x += dx * dist;
+      t.y += dy * dist;
+      return true;
+    }
+    const axis = dx !== 0 ? "y" : "x";
+    const off = Math.round(t[axis] / TILE) * TILE - t[axis];
+    if (off !== 0 && Math.abs(off) <= 4) {
+      const step = Math.sign(off) * Math.min(Math.abs(off), dist);
+      const nx = t.x + (axis === "x" ? step : 0);
+      const ny = t.y + (axis === "y" ? step : 0);
+      if (!this.blockedTank(t, nx, ny)) {
+        t.x = nx;
+        t.y = ny;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  activeBullets(owner) {
+    return this.bullets.filter((b) => b.owner === owner).length;
+  }
+
+  fire(t) {
+    const max = t.type === "player" && t.star >= 2 ? 2 : 1;
+    if (this.activeBullets(t) >= max) return false;
+    const [dx, dy] = DIRS[t.dir];
+    const cx = t.x + TANK / 2 - BULLET / 2;
+    const cy = t.y + TANK / 2 - BULLET / 2;
+    this.bullets.push({
+      x: cx + dx * (TANK / 2), y: cy + dy * (TANK / 2), dir: t.dir, owner: t,
+      speed: BULLET_SPEED[t.type], power: t.type === "player" && t.star >= 3, dead: false,
+    });
+    return true;
+  }
+
+  updateEnemies(dt) {
+    if (this.frozen > 0) return;
+    for (const e of this.enemies) {
+      if (e.flash > 0) e.flash -= dt;
+      e.cooldown -= dt;
+      e.turn -= dt;
+      if (e.turn <= 0) {
+        e.dir = Math.floor(this.rng() * 4);
+        e.turn = 0.8 + this.rng() * 1.6;
+      }
+      if (!this.moveTank(e, SPEED[e.type] * dt)) {
+        e.dir = (e.dir + 1 + Math.floor(this.rng() * 3)) % 4;
+        e.turn = 0.3 + this.rng() * 0.5;
+      }
+      if (e.cooldown <= 0) {
+        this.fire(e);
+        e.cooldown = 1.2 + this.rng() * 1.6;
+      }
+    }
+  }
+
+  updateBullets(dt) {
+    for (const b of this.bullets) {
+      if (b.dead) continue;
+      const [dx, dy] = DIRS[b.dir];
+      b.x += dx * b.speed * dt;
+      b.y += dy * b.speed * dt;
+      if (b.x < 0 || b.y < 0 || b.x + BULLET > FIELD || b.y + BULLET > FIELD) {
+        b.dead = true;
+        continue;
+      }
+      if (this.bulletTileHit(b)) {
+        b.dead = true;
+        continue;
+      }
+      const target = this.bulletTankHit(b);
+      if (target) {
+        b.dead = true;
+        this.damageTank(target);
+      }
+    }
+    this.bullets = this.bullets.filter((b) => !b.dead);
+  }
+
+  bulletTileHit(b) {
+    const c0 = Math.floor(b.x / TILE), c1 = Math.floor((b.x + BULLET - 0.001) / TILE);
+    const r0 = Math.floor(b.y / TILE), r1 = Math.floor((b.y + BULLET - 0.001) / TILE);
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) {
+        const ch = this.grid[r][c];
+        if (!SOLID_BULLET.has(ch)) continue;
+        if (ch === "B") this.grid[r][c] = ".";
+        else if (ch === "S" && b.power) this.grid[r][c] = ".";
+        else if (ch === "E" && b.owner.type !== "player") this.eagleDestroyed();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bulletTankHit(b) {
+    const targets = b.owner.type === "player" ? this.enemies : (this.player.alive ? [this.player] : []);
+    return targets.find((t) => t.alive && hits(b.x, b.y, BULLET, t.x, t.y, TANK)) || null;
+  }
+
+  damageTank(t) {
+    if (t.type === "player") {
+      if (t.shield <= 0) this.killPlayer();
+      return;
+    }
+    t.hp -= 1;
+    t.flash = 0.1;
+    if (t.hp <= 0) this.killEnemy(t);
+  }
+
+  killEnemy(e) {
+    e.alive = false;
+    this.enemies = this.enemies.filter((x) => x.alive);
+    this.score += POINTS[e.type];
+    this.killed += 1;
+    if (e.drop) this.spawnPowerup();
+  }
+
+  killPlayer() {
+    const p = this.player;
+    p.alive = false;
+    p.star = 0;
+    this.lives -= 1;
+    this.bullets = this.bullets.filter((b) => b.owner !== p);
+    this.state = "dead";
+    this.timer = 1.2;
+  }
+
+  eagleDestroyed() {
+    this.state = "gameover";
+  }
+
+  spawnEnemies(dt) {
+    if (this.spawned >= TOTAL_ENEMIES) return;
+    this.spawnTimer -= dt;
+    if (this.spawnTimer > 0 || this.enemies.length >= MAX_ON_FIELD) return;
+    const sp = ENEMY_SPAWNS[this.spawnIndex % ENEMY_SPAWNS.length];
+    this.spawnIndex += 1;
+    const x = sp.col * TILE, y = sp.row * TILE;
+    if (this.blockedTank(null, x, y)) {
+      this.spawnTimer = 0.2;
+      return;
+    }
+    this.spawned += 1;
+    const type = this.pickType();
+    this.enemies.push({
+      type, x, y, dir: 2, hp: HP[type], alive: true,
+      cooldown: 1 + this.rng() * 1.5, turn: 0.5, flash: 0, drop: DROP_AT.has(this.spawned),
+    });
+    this.spawnTimer = SPAWN_GAP;
+  }
+
+  pickType() {
+    const [basicMax, fastMax] = TYPE_MIX[Math.min(this.stage, TYPE_MIX.length - 1)];
+    const r = this.rng();
+    if (r < basicMax) return "basic";
+    return r < fastMax ? "fast" : "armor";
+  }
+
+  spawnPowerup() {
+    for (let i = 0; i < 200; i++) {
+      const r = Math.floor(this.rng() * GRID), c = Math.floor(this.rng() * GRID);
+      if (this.grid[r][c] !== "." && this.grid[r][c] !== "I") continue;
+      const x = c * TILE, y = r * TILE;
+      if (this.allTanks().some((t) => hits(x, y, TILE, t.x, t.y, TANK))) continue;
+      const type = POWER_TYPES[Math.floor(this.rng() * POWER_TYPES.length)];
+      this.powerups.push({ type, x, y, ttl: 12 });
+      return;
+    }
+  }
+
+  collectPowerups() {
+    const p = this.player;
+    if (!p.alive) return;
+    this.powerups = this.powerups.filter((pu) => {
+      if (!hits(p.x, p.y, TANK, pu.x, pu.y, TILE)) return true;
+      this.applyPowerup(pu.type);
+      return false;
+    });
+  }
+
+  applyPowerup(type) {
+    const p = this.player;
+    if (type === "star") p.star = Math.min(3, p.star + 1);
+    else if (type === "helmet") p.shield = 10;
+    else if (type === "clock") this.frozen = 6;
+    else if (type === "grenade") {
+      for (const e of this.enemies.slice()) this.killEnemy(e);
+    } else if (type === "shovel") this.shovelBase();
+  }
+
+  shovelBase() {
+    this.restoreBase();
+    for (const [r, c] of BASE_RING) {
+      const orig = this.grid[r][c];
+      this.shovelTiles.push({ r, c, orig });
+      this.grid[r][c] = "S";
+    }
+    this.shovelTimer = 15;
+  }
+
+  restoreBase() {
+    for (const { r, c, orig } of this.shovelTiles) {
+      if (this.grid[r][c] === "S") this.grid[r][c] = orig;
+    }
+    this.shovelTiles = [];
+    this.shovelTimer = 0;
+  }
+}

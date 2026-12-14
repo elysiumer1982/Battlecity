@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BattleCity</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main>
+    <canvas id="screen" width="256" height="240" aria-label="BattleCity game"></canvas>
+    <div id="touch" hidden>
+      <div class="dpad">
+        <button data-dir="0" aria-label="Up">&#9650;</button>
+        <button data-dir="3" aria-label="Left">&#9664;</button>
+        <button data-dir="1" aria-label="Right">&#9654;</button>
+        <button data-dir="2" aria-label="Down">&#9660;</button>
+      </div>
+      <button class="fire" data-fire aria-label="Fire">FIRE</button>
+    </div>
+    <p class="keys">Arrows / WASD move &middot; Space fire &middot; P pause &middot; Enter restart</p>
+  </main>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
