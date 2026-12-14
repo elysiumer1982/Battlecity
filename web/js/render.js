@@ -1,5 +1,6 @@
-import { TILE, GRID } from "./levels.js";
-import { FIELD, TANK, BULLET, TOTAL_ENEMIES } from "./game.js";
+import { TILE, GRID, EAGLE } from "./levels.js";
+import { FIELD, TANK, BULLET, TOTAL_ENEMIES, BASE_FALL_TIME } from "./game.js";
+import { tankSprite, eagleSprite } from "./sprites.js";
 
 export const W = 256;
 export const H = 240;
@@ -9,14 +10,12 @@ const OY = 16;
 const C = {
   brick: "#b5532a", brickDark: "#5e2409", steel: "#aab5c0", steelLight: "#dfe7ef", steelDark: "#5d6873",
   water: "#1f4fa0", waterLight: "#6fa6e8", ice: "#d6f0fb", bush: "#2f8a3c", bushDark: "#174d20",
-  player: "#f2c94c", playerDark: "#8a6a12", basic: "#9b9b9b", fast: "#e6e6e6", armor: "#5f8f3a",
-  eagle: "#f2c94c", hud: "#ffffff",
+  hud: "#ffffff", enemyIcon: "#9b9b9b", player: "#f2c94c",
 };
 const POWER_STYLE = {
   star: ["#ffd54f", "S"], helmet: ["#4dd0e1", "H"], clock: ["#ffffff", "C"],
   grenade: ["#ef5350", "G"], shovel: ["#8d6e63", "K"],
 };
-const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 
 function text(ctx, str, x, y, color = C.hud, align = "left") {
   ctx.fillStyle = color;
@@ -76,40 +75,21 @@ function drawBush(ctx, x, y) {
   ctx.fillRect(x + 4, y + 11, 3, 2);
 }
 
-function drawEagle(ctx, x, y, alive) {
-  ctx.fillStyle = alive ? C.eagle : "#6b6b6b";
-  ctx.beginPath();
-  ctx.moveTo(x + 8, y + 1);
-  ctx.lineTo(x + 15, y + 8);
-  ctx.lineTo(x + 12, y + 15);
-  ctx.lineTo(x + 8, y + 11);
-  ctx.lineTo(x + 4, y + 15);
-  ctx.lineTo(x + 1, y + 8);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function drawTank(ctx, x, y, dir, body, track) {
-  ctx.fillStyle = track;
-  ctx.fillRect(x, y, 3, TANK);
-  ctx.fillRect(x + TANK - 3, y, 3, TANK);
-  ctx.fillStyle = body;
-  ctx.fillRect(x + 3, y + 2, TANK - 6, TANK - 4);
-  ctx.fillStyle = track;
-  ctx.fillRect(x + 6, y + 6, 3, 3);
-  const [dx, dy] = DIRS[dir];
-  const bx = x + TANK / 2 - 1.5 + dx * 7;
-  const by = y + TANK / 2 - 1.5 + dy * 7;
-  ctx.fillStyle = body;
-  ctx.fillRect(bx, by, 3, 3);
-}
-
-function drawPowerup(ctx, pu, t) {
-  if (pu.ttl < 3 && Math.floor(t * 6) % 2 === 0) return;
-  const [color, glyph] = POWER_STYLE[pu.type];
-  ctx.fillStyle = color;
-  ctx.fillRect(pu.x + 1, pu.y + 1, TILE - 2, TILE - 2);
-  text(ctx, glyph, pu.x + 8, pu.y + 4, "#102a43", "center");
+function drawBase(ctx, game) {
+  const x = EAGLE.col * TILE, y = EAGLE.row * TILE;
+  if (!game.baseDestroyed) {
+    ctx.drawImage(eagleSprite("whole"), x, y);
+    return;
+  }
+  const fall = game.state === "basedestroy" ? Math.min(1, (BASE_FALL_TIME - game.timer) / BASE_FALL_TIME) : 1;
+  for (const [part, dir] of [["left", -1], ["right", 1]]) {
+    ctx.save();
+    const cx = x + TILE / 2, cy = y + TILE / 2;
+    ctx.translate(cx + dir * fall * 6, cy + fall * fall * 40);
+    ctx.rotate(dir * fall * 0.6);
+    ctx.drawImage(eagleSprite(part), -TILE / 2, -TILE / 2);
+    ctx.restore();
+  }
 }
 
 function drawField(ctx, game, t) {
@@ -122,24 +102,30 @@ function drawField(ctx, game, t) {
       else if (ch === "S") drawSteel(ctx, x, y);
       else if (ch === "W") drawWater(ctx, x, y, t);
       else if (ch === "I") drawIce(ctx, x, y);
-      else if (ch === "E") drawEagle(ctx, x, y, true);
     }
   }
+  drawBase(ctx, game);
   for (const pu of game.powerups) drawPowerup(ctx, pu, t);
   for (const e of game.enemies) {
-    const color = e.flash > 0 ? "#ffffff" : C[e.type];
-    drawTank(ctx, e.x, e.y, e.dir, color, "#4a4a4a");
+    const frame = e.moveTimer > 0 ? Math.floor(t * 12) % 2 : 0;
+    const hp = e.type === "armor" ? e.hp : 1;
+    const sprite = tankSprite(e.type, e.dir, frame, 0, hp);
+    if (e.flash > 0) {
+      ctx.globalAlpha = 0.6;
+      ctx.drawImage(sprite, e.x, e.y);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.drawImage(sprite, e.x, e.y);
+    }
   }
   const p = game.player;
   if (p.alive) {
-    drawTank(ctx, p.x, p.y, p.dir, p.star >= 3 ? "#ffe082" : C.player, C.playerDark);
-    if (p.shield > 0 && Math.floor(t * 10) % 2 === 0) {
-      ctx.strokeStyle = "#e0f7fa";
-      ctx.strokeRect(p.x - 1.5, p.y - 1.5, TANK + 3, TANK + 3);
-    }
+    const frame = p.moveTimer > 0 ? Math.floor(t * 12) % 2 : 0;
+    ctx.drawImage(tankSprite("player", p.dir, frame, p.star), p.x, p.y);
+    if (p.shield > 0) drawShield(ctx, p, t);
   }
   ctx.fillStyle = C.hud;
-  for (const b of game.bullets) ctx.fillRect(b.x, b.y, BULLET, BULLET);
+  for (const b of game.bullets) ctx.fillRect(Math.round(b.x), Math.round(b.y), BULLET, BULLET);
   for (let r = 0; r < GRID; r++) {
     for (let c = 0; c < GRID; c++) {
       if (g[r][c] === "T") drawBush(ctx, c * TILE, r * TILE);
@@ -147,18 +133,34 @@ function drawField(ctx, game, t) {
   }
 }
 
-function drawHud(ctx, game) {
+function drawShield(ctx, p, t) {
+  ctx.strokeStyle = "#e0f7fa";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(p.x + TANK / 2, p.y + TANK / 2, 10 + Math.sin(t * 16) * 1, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function drawPowerup(ctx, pu, t) {
+  if (pu.ttl < 3 && Math.floor(t * 6) % 2 === 0) return;
+  const [color, glyph] = POWER_STYLE[pu.type];
+  ctx.fillStyle = color;
+  ctx.fillRect(pu.x + 1, pu.y + 1, TILE - 2, TILE - 2);
+  text(ctx, glyph, pu.x + 8, pu.y + 4, "#102a43", "center");
+}
+
+function drawHud(ctx, game, muted) {
   text(ctx, `SCORE ${String(game.score).padStart(6, "0")}`, 4, 4);
   const remaining = game.remainingEnemies;
   for (let i = 0; i < remaining; i++) {
-    ctx.fillStyle = C.basic;
+    ctx.fillStyle = C.enemyIcon;
     ctx.fillRect(230 + (i % 2) * 9, 22 + Math.floor(i / 2) * 9, 5, 5);
   }
-  ctx.fillStyle = C.player;
-  ctx.fillRect(230, 150, 8, 8);
+  ctx.drawImage(tankSprite("player", 0, 0, 0), 228, 146, 8, 8);
   text(ctx, `x${Math.max(0, game.lives)}`, 240, 150);
   text(ctx, `ST ${game.stage + 1}`, 230, 170);
   text(ctx, `${TOTAL_ENEMIES - remaining}/${TOTAL_ENEMIES}`, 230, 180);
+  text(ctx, muted ? "M:OFF" : "M:ON", 230, 200);
 }
 
 function overlay(ctx, game) {
@@ -177,16 +179,18 @@ function overlay(ctx, game) {
   }
 }
 
-export function render(ctx, game, t, paused = false) {
+export function render(ctx, game, t, { paused = false, muted = false, fx = null } = {}) {
   ctx.fillStyle = "#000000";
   ctx.fillRect(0, 0, W, H);
+  const [sx, sy] = fx ? fx.offset() : [0, 0];
   ctx.save();
-  ctx.translate(OX, OY);
+  ctx.translate(OX + sx, OY + sy);
   ctx.fillStyle = "#111111";
-  ctx.fillRect(0, 0, FIELD, FIELD);
+  ctx.fillRect(-sx, -sy, FIELD, FIELD);
   drawField(ctx, game, t);
+  if (fx) fx.draw(ctx);
   ctx.restore();
-  drawHud(ctx, game);
+  drawHud(ctx, game, muted);
   overlay(ctx, game);
   if (paused) text(ctx, "PAUSED", W / 2, H / 2 - 4, C.hud, "center");
 }

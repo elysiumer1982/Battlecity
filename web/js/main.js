@@ -1,5 +1,7 @@
 import { Game } from "./game.js";
 import { render, W, H } from "./render.js";
+import { Effects } from "./fx.js";
+import * as audio from "./audio.js";
 
 const canvas = document.getElementById("screen");
 const ctx = canvas.getContext("2d");
@@ -8,6 +10,7 @@ canvas.width = W;
 canvas.height = H;
 
 const game = new Game();
+const fx = new Effects();
 window.battleCity = game;
 
 let paused = false;
@@ -39,7 +42,10 @@ function restart() {
   }
 }
 
+// Browsers only allow audio after a user gesture, so the first input starts the AudioContext.
+window.addEventListener("pointerdown", () => audio.unlock());
 window.addEventListener("keydown", (e) => {
+  audio.unlock();
   if (e.code in KEYS) {
     press(KEYS[e.code]);
     e.preventDefault();
@@ -48,6 +54,8 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
   } else if (e.code === "KeyP" || e.code === "Escape") {
     if (!isOver()) paused = !paused;
+  } else if (e.code === "KeyM") {
+    audio.toggleMute();
   } else if (e.code === "Enter") {
     restart();
   }
@@ -95,7 +103,13 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (!paused) game.update(dt, { dir: currentDir(), fire });
-  render(ctx, game, now / 1000, paused);
+  for (const ev of game.drainEvents()) {
+    audio.handle(ev);
+    fx.handle(ev);
+  }
+  fx.update(paused ? 0 : dt);
+  audio.setEngine(game.state === "play" && game.playerMoving && !paused);
+  render(ctx, game, now / 1000, { paused, muted: audio.isMuted(), fx });
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

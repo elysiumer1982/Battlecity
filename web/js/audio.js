@@ -1,0 +1,134 @@
+// All sounds are synthesized with WebAudio, so the game ships no audio files.
+// The AudioContext is created on the first user gesture (browsers block autoplay).
+let ctx = null;
+let master = null;
+let noise = null;
+let engineGain = null;
+let engineOn = false;
+let muted = false;
+
+export function unlock() {
+  if (!ctx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    ctx = new Ctx();
+    master = ctx.createGain();
+    master.gain.value = 0.6;
+    master.connect(ctx.destination);
+    noise = makeNoise(ctx, 2);
+    startEngine();
+  }
+  if (ctx.state === "suspended") ctx.resume();
+}
+
+export function toggleMute() {
+  muted = !muted;
+  if (master) master.gain.setTargetAtTime(muted ? 0 : 0.6, ctx.currentTime, 0.02);
+  return muted;
+}
+
+export function isMuted() {
+  return muted;
+}
+
+function makeNoise(c, seconds) {
+  const buf = c.createBuffer(1, c.sampleRate * seconds, c.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  return buf;
+}
+
+// Short filtered noise with a falling filter sweep: shots, explosions, impacts.
+function burst({ dur, from, to, gain, type = "lowpass", q = 1, delay = 0 }) {
+  if (!ctx || muted) return;
+  const t = ctx.currentTime + delay;
+  const src = ctx.createBufferSource();
+  src.buffer = noise;
+  const filter = ctx.createBiquadFilter();
+  filter.type = type;
+  filter.Q.value = q;
+  filter.frequency.setValueAtTime(from, t);
+  filter.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(filter).connect(g).connect(master);
+  src.start(t, Math.random());
+  src.stop(t + dur + 0.05);
+}
+
+function tone({ freq, freq2 = freq, dur, gain, wave = "square", delay = 0 }) {
+  if (!ctx || muted) return;
+  const t = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  osc.type = wave;
+  osc.frequency.setValueAtTime(freq, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq2), t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g).connect(master);
+  osc.start(t);
+  osc.stop(t + dur + 0.05);
+}
+
+function startEngine() {
+  const src = ctx.createBufferSource();
+  src.buffer = noise;
+  src.loop = true;
+  const filter = ctx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 240;
+  engineGain = ctx.createGain();
+  engineGain.gain.value = 0;
+  src.connect(filter).connect(engineGain).connect(master);
+  src.start();
+}
+
+// Engine hum while the player tank is moving.
+export function setEngine(on) {
+  if (!engineGain || on === engineOn) return;
+  engineOn = on;
+  engineGain.gain.setTargetAtTime(on && !muted ? 0.09 : 0, ctx.currentTime, 0.06);
+}
+
+export function handle(ev) {
+  switch (ev.type) {
+    case "shot":
+      if (ev.owner === "player") {
+        burst({ dur: 0.12, from: 2600, to: 400, gain: 0.35, type: "bandpass", q: 0.8 });
+        tone({ freq: 880, freq2: 320, dur: 0.08, gain: 0.05 });
+      } else {
+        burst({ dur: 0.09, from: 1600, to: 300, gain: 0.14, type: "bandpass", q: 0.9 });
+      }
+      break;
+    case "explode":
+      if (ev.size === "tank") {
+        burst({ dur: 0.45, from: 1200, to: 80, gain: 0.55 });
+        tone({ freq: 160, freq2: 40, dur: 0.4, gain: 0.25, wave: "sine" });
+      } else {
+        burst({ dur: 0.18, from: 1400, to: 200, gain: 0.3 });
+      }
+      break;
+    case "hit":
+      if (ev.material === "brick") burst({ dur: 0.08, from: 2200, to: 500, gain: 0.25, type: "bandpass", q: 1.2 });
+      else tone({ freq: 1800, freq2: 900, dur: 0.14, gain: 0.08, wave: "triangle" });
+      break;
+    case "baseDestroyed":
+      burst({ dur: 1.8, from: 700, to: 40, gain: 0.8 });
+      tone({ freq: 90, freq2: 25, dur: 1.6, gain: 0.4, wave: "sine" });
+      tone({ freq: 620, freq2: 60, dur: 1.2, gain: 0.12, wave: "sawtooth", delay: 0.15 });
+      break;
+    case "pickup":
+      [660, 880, 1320].forEach((f, i) => tone({ freq: f, dur: 0.09, gain: 0.07, delay: i * 0.07 }));
+      break;
+    case "shovel":
+      [330, 330, 440].forEach((f, i) => tone({ freq: f, dur: 0.1, gain: 0.06, wave: "sawtooth", delay: i * 0.1 }));
+      break;
+    case "stagestart":
+      [330, 440, 550, 660].forEach((f, i) => tone({ freq: f, dur: 0.14, gain: 0.07, delay: i * 0.13 }));
+      break;
+    default:
+      break;
+  }
+}

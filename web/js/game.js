@@ -1,4 +1,4 @@
-import { TILE, GRID, PLAYER_SPAWN, ENEMY_SPAWNS, BASE_RING, LEVELS, parseLevel } from "./levels.js";
+import { TILE, GRID, PLAYER_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js";
 
 export const FIELD = GRID * TILE;
 export const TANK = 15;
@@ -8,6 +8,7 @@ export const POWER_TYPES = ["star", "helmet", "clock", "grenade", "shovel"];
 
 const MAX_ON_FIELD = 4;
 const SPAWN_GAP = 1.6;
+export const BASE_FALL_TIME = 2.6;
 const SPEED = { player: 48, basic: 26, fast: 58, armor: 26 };
 const HP = { basic: 1, fast: 1, armor: 4 };
 const POINTS = { basic: 100, fast: 200, armor: 400 };
@@ -28,7 +29,18 @@ export class Game {
   constructor(levels = LEVELS, rng = Math.random) {
     this.levels = levels;
     this.rng = rng;
+    this.events = [];
     this.reset();
+  }
+
+  emit(type, data = {}) {
+    this.events.push({ type, ...data });
+  }
+
+  drainEvents() {
+    const list = this.events;
+    this.events = [];
+    return list;
   }
 
   reset() {
@@ -50,15 +62,18 @@ export class Game {
     this.frozen = 0;
     this.shovelTimer = 0;
     this.shovelTiles = [];
+    this.baseDestroyed = false;
+    this.playerMoving = false;
     this.player = this.makePlayer();
     this.state = "intro";
     this.timer = 2.0;
+    this.emit("stagestart", { stage: index });
   }
 
   makePlayer() {
     return {
       type: "player", x: PLAYER_SPAWN.col * TILE, y: PLAYER_SPAWN.row * TILE,
-      dir: 0, star: 0, shield: 0, alive: true, cooldown: 0,
+      dir: 0, star: 0, shield: 0, alive: true, cooldown: 0, moveTimer: 0, hp: 1,
     };
   }
 
@@ -93,8 +108,15 @@ export class Game {
       }
       return;
     }
+    if (this.state === "basedestroy") {
+      this.timer -= dt;
+      this.updateBullets(dt);
+      if (this.timer <= 0) this.state = "gameover";
+      return;
+    }
     if (this.state !== "play") return;
 
+    this.playerMoving = false;
     this.tickTimers(dt);
     this.updatePlayer(dt, input);
     this.updateEnemies(dt);
@@ -110,6 +132,7 @@ export class Game {
   tickTimers(dt) {
     const p = this.player;
     if (p.shield > 0) p.shield -= dt;
+    if (p.moveTimer > 0) p.moveTimer -= dt;
     if (this.frozen > 0) this.frozen -= dt;
     if (this.shovelTimer > 0) {
       this.shovelTimer -= dt;
@@ -125,7 +148,7 @@ export class Game {
     if (p.cooldown > 0) p.cooldown -= dt;
     if (input.dir !== null && input.dir !== undefined) {
       p.dir = input.dir;
-      this.moveTank(p, SPEED.player * dt);
+      this.playerMoving = this.moveTank(p, SPEED.player * dt);
     }
     if (input.fire && p.cooldown <= 0 && this.fire(p)) p.cooldown = 0.35;
   }
@@ -163,6 +186,7 @@ export class Game {
     if (!this.blockedTank(t, t.x + dx * dist, t.y + dy * dist)) {
       t.x += dx * dist;
       t.y += dy * dist;
+      t.moveTimer = 0.12;
       return true;
     }
     const axis = dx !== 0 ? "y" : "x";
@@ -174,6 +198,7 @@ export class Game {
       if (!this.blockedTank(t, nx, ny)) {
         t.x = nx;
         t.y = ny;
+        t.moveTimer = 0.12;
         return true;
       }
     }
@@ -194,13 +219,17 @@ export class Game {
       x: cx + dx * (TANK / 2), y: cy + dy * (TANK / 2), dir: t.dir, owner: t,
       speed: BULLET_SPEED[t.type], power: t.type === "player" && t.star >= 3, dead: false,
     });
+    this.emit("shot", { owner: t.type });
     return true;
   }
 
   updateEnemies(dt) {
+    for (const e of this.enemies) {
+      if (e.moveTimer > 0) e.moveTimer -= dt;
+      if (e.flash > 0) e.flash -= dt;
+    }
     if (this.frozen > 0) return;
     for (const e of this.enemies) {
-      if (e.flash > 0) e.flash -= dt;
       e.cooldown -= dt;
       e.turn -= dt;
       if (e.turn <= 0) {
@@ -248,9 +277,16 @@ export class Game {
       for (let c = c0; c <= c1; c++) {
         const ch = this.grid[r][c];
         if (!SOLID_BULLET.has(ch)) continue;
-        if (ch === "B") this.grid[r][c] = ".";
-        else if (ch === "S" && b.power) this.grid[r][c] = ".";
-        else if (ch === "E" && b.owner.type !== "player") this.eagleDestroyed();
+        const x = b.x, y = b.y;
+        if (ch === "B") {
+          this.grid[r][c] = ".";
+          this.emit("hit", { x, y, material: "brick" });
+        } else if (ch === "S") {
+          if (b.power) this.grid[r][c] = ".";
+          this.emit("hit", { x, y, material: "steel", broke: b.power });
+        } else if (ch === "E" && b.owner.type !== "player") {
+          this.eagleDestroyed();
+        }
         return true;
       }
     }
@@ -265,11 +301,16 @@ export class Game {
   damageTank(t) {
     if (t.type === "player") {
       if (t.shield <= 0) this.killPlayer();
+      else this.emit("hit", { x: t.x, y: t.y, material: "steel" });
       return;
     }
     t.hp -= 1;
     t.flash = 0.1;
-    if (t.hp <= 0) this.killEnemy(t);
+    if (t.hp <= 0) {
+      this.killEnemy(t);
+    } else {
+      this.emit("hit", { x: t.x, y: t.y, material: "steel" });
+    }
   }
 
   killEnemy(e) {
@@ -277,6 +318,7 @@ export class Game {
     this.enemies = this.enemies.filter((x) => x.alive);
     this.score += POINTS[e.type];
     this.killed += 1;
+    this.emit("explode", { x: e.x + TANK / 2, y: e.y + TANK / 2, size: "tank", kind: e.type });
     if (e.drop) this.spawnPowerup();
   }
 
@@ -286,12 +328,18 @@ export class Game {
     p.star = 0;
     this.lives -= 1;
     this.bullets = this.bullets.filter((b) => b.owner !== p);
+    this.emit("explode", { x: p.x + TANK / 2, y: p.y + TANK / 2, size: "tank", kind: "player" });
     this.state = "dead";
     this.timer = 1.2;
   }
 
   eagleDestroyed() {
-    this.state = "gameover";
+    if (this.state === "basedestroy" || this.state === "gameover") return;
+    this.baseDestroyed = true;
+    this.bullets = [];
+    this.state = "basedestroy";
+    this.timer = BASE_FALL_TIME;
+    this.emit("baseDestroyed", { x: EAGLE.col * TILE + TILE / 2, y: EAGLE.row * TILE + TILE / 2 });
   }
 
   spawnEnemies(dt) {
@@ -308,7 +356,7 @@ export class Game {
     this.spawned += 1;
     const type = this.pickType();
     this.enemies.push({
-      type, x, y, dir: 2, hp: HP[type], alive: true,
+      type, x, y, dir: 2, hp: HP[type], alive: true, moveTimer: 0,
       cooldown: 1 + this.rng() * 1.5, turn: 0.5, flash: 0, drop: DROP_AT.has(this.spawned),
     });
     this.spawnTimer = SPAWN_GAP;
@@ -339,6 +387,7 @@ export class Game {
     this.powerups = this.powerups.filter((pu) => {
       if (!hits(p.x, p.y, TANK, pu.x, pu.y, TILE)) return true;
       this.applyPowerup(pu.type);
+      this.emit("pickup", { kind: pu.type });
       return false;
     });
   }
@@ -350,7 +399,10 @@ export class Game {
     else if (type === "clock") this.frozen = 6;
     else if (type === "grenade") {
       for (const e of this.enemies.slice()) this.killEnemy(e);
-    } else if (type === "shovel") this.shovelBase();
+    } else if (type === "shovel") {
+      this.shovelBase();
+      this.emit("shovel");
+    }
   }
 
   shovelBase() {
