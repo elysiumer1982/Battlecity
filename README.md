@@ -54,6 +54,8 @@ Secrets and variables → Actions → Variables) to the absolute API base, for e
 `https://<host>/battlecity/api/`. The workflow writes it into `web/config.js` before packaging.
 Leave the variable unset to keep the default relative base (offline play; scores disabled).
 
+Release `v0.3.0` was built with `API_BASE_URL` set to the live API; `v0.2.0` is the offline build.
+
 ## Layout
 
 ```
