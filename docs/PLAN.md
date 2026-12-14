@@ -57,9 +57,9 @@ Validation: CI green, APK installs on an Android device, touch controls work.
 ## M4 — deployment
 
 - Web and API uploaded to `public_html/battlecity/` by FTP using the `.new` then rename rule
-- migrations applied through the deployed migrate script after a DB backup
-- smoke test: `GET /battlecity/`, `GET /battlecity/api/health`
-- rollback: previous build kept as `battlecity.prev/`
+- schema applied once through a token-protected script, then the script was deleted
+- smoke test: `GET /battlecity/`, `GET /battlecity/api/health`, full API smoke, browser sign-up
+- rollback: first deploy, so no previous build; later deploys will keep `battlecity.prev/`
 
 ## Current status
 
@@ -71,14 +71,18 @@ Validation: CI green, APK installs on an Android device, touch controls work.
   Playtest on a phone is still pending (M3).
 - M2: done. Schema, API, migration runner, config, `.htaccess`, client sign-in and leaderboard,
   and smoke test are in place. Local DB is `ai_agent_local` with `bc_` table prefixes because the
-  local MariaDB root account is unavailable; the host deploy uses a dedicated database.
-  Validation: PHP lint clean, 19/19 API smoke checks, browser sign-up + score save + board refresh
-  with no console errors.
+  local MariaDB root account is unavailable. The host uses the existing `co542363_ely` database
+  with the same `bc_` prefixes, because its MySQL accepts only local connections.
+  Validation: PHP lint clean, 19/19 API smoke checks locally and on the host, browser sign-up +
+  score save + board refresh with no console errors.
 - M3: done. Capacitor project and APK workflow merged (PR #2). Release `v0.2.0` has
   `BattleCity-v0.2.0-debug.apk` built from `main` with M2 and the refined sprites; `v0.1.0`
   remains available. APK API base can be set with the `API_BASE_URL` repository variable.
   Release signing not set up. Device playtest pending.
 - Local deploy: done. `scripts/deploy-local.ps1` serves `web/` and `/api/` at
   `http://localhost:8090/` (stop with `-Stop`).
-- M4 (host deploy): blocked. FTP to `co542363.tw1.ru` returned `503 Access denied` after the first
-  upload attempts.
+- M4 (host deploy): done. Live at `https://co542363.tw1.ru/battlecity/` with the API at
+  `/battlecity/api/`. All 17 deployed files matched their local SHA-256 after upload; schema
+  applied and the one-time script removed; 19/19 host smoke checks pass; CORS preflight for
+  `https://localhost` (Capacitor) returns the expected headers; browser sign-up and score save
+  work; test rows were removed, so the leaderboard starts empty.
