@@ -4,6 +4,17 @@ A tank-defence game in the spirit of the 1990 8-bit classic: protect the Eagle b
 
 Live: <https://co542363.tw1.ru/battlecity/> (`/battlecity/api/` for the JSON API).
 
+## Download
+
+The APK is **not** a repository file: it is attached to a GitHub Release, so it does not appear in the
+repository's file list. Get it here:
+
+- Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
+- Direct APK (`v0.3.0`, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.3.0-debug.apk>
+
+On the release page, scroll to **Assets** (the APK is listed there). Android may warn about
+installing a debug-signed app; allow installation from the browser/file manager to proceed.
+
 - **Web**: plain JavaScript (ES modules) + Canvas 2D, no build step. Served as static files.
 - **Backend**: PHP 8.2 + MySQL 8.4 JSON API (accounts, scores, saves).
 - **Android**: Capacitor WebView shell around the same web client, APK built in GitHub Actions and attached to GitHub Releases.
