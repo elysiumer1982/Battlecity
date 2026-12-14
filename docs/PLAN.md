@@ -15,22 +15,35 @@ Deliverables
 - stage clear on 20 kills, then next stage; 3 stages total, then victory screen
 - keyboard controls (arrows + Space) and on-screen touch controls
 - original sprites (drawn in code) and original level data in `web/js/levels.js`
+- pixel-art 16x16 tanks (player + 3 enemy types) with animated tracks, rotation,
+  turret/hatch detail, damage shading; eagle base breaks into two falling halves
+- synthesized WebAudio sounds (no audio files): shots, engine while moving,
+  impacts, explosions, base destruction, pickups, stage start; `M` toggles mute
+- particle/ring/flash effects and screen shake driven by game events
 
 Validation
 - open `web/index.html` in browser: stage 1 starts, tank moves and fires, enemies spawn and move
 - destroy 20 enemies → stage 2; → stage 3; → victory screen
 - Eagle hit → game over; restart works
 - no console errors
+- sprite sheet check: 32 tank variants built, eagle parts split, mirror symmetry exact
+- 8 random-play runs: no exceptions, enemy cap holds, base destruction event and
+  basedestroy → gameover sequence fire correctly; audio/fx handlers accept every event
 
 ## M2 — API and scores
 
-- MySQL schema (`db/migrations/001_init.sql`): users, tokens, scores
-- `api/index.php`: `GET /api/health`, `POST /api/register`, `POST /api/login`, `POST /api/scores`, `GET /api/scores`
-- passwords with `password_hash`, bearer tokens stored hashed
-- server validates score bounds per stage
-- web client shows login and leaderboard
+- MySQL schema (`db/migrations/001_init.sql`): `bc_users`, `bc_tokens`, `bc_scores`
+- `api/index.php`: `GET /api/health`, `POST /api/register`, `POST /api/login`,
+  `POST /api/logout`, `GET /api/me`, `POST /api/scores`, `GET /api/scores`
+- passwords with `password_hash`, bearer tokens stored as SHA-256 hashes with expiry
+- server validates score bounds per stage; leaderboard keeps one best row per player
+- `api/migrate.php` migration runner, `api/config.example.php`, `api/.htaccess`
+- web client: sign in / register, automatic score submit on game over, top-10 board
+- `scripts/api-smoke.ps1` end-to-end API test
 
-Validation: `php -l` on all files; local `php -S` run against a separate MariaDB database; API smoke script.
+Validation: `php -l` on all PHP files; local `php -S` run against MariaDB; API smoke script.
+Result: 19/19 smoke checks pass, PHP lint clean, browser test saved a score and refreshed the board
+with no console errors.
 
 ## M3 — Android APK
 
@@ -49,8 +62,20 @@ Validation: CI green, APK installs on an Android device, touch controls work.
 
 ## Current status
 
-- M1: web client implemented (3 stages, 3 enemy types, 5 power-ups, lives, touch controls). Validation done: level layout check, 16 logic checks (stage progression, eagle rules, lives/respawn, power-ups, shovel timer, enemy cap), 8 random-play runs with no exceptions, browser screenshot with empty console. Playtest on a phone is still pending (M3).
-- M2: not started
-- M3: done. Capacitor project and APK workflow merged (PR #2). Release `v0.1.0` has `BattleCity-v0.1.0-debug.apk`. Release signing not set up. Device playtest pending.
-- Local deploy: done. `scripts/deploy-local.ps1` serves `web/` at `http://localhost:8090/` (stop with `-Stop`).
-- M4 (host deploy): blocked. FTP to `co542363.tw1.ru` returned `503 Access denied` after the first upload attempts.
+- M1: done. Web client with 3 stages, 3 enemy types, 5 power-ups, lives and touch controls.
+  Pixel-art tanks and eagle, animated tracks, WebAudio sounds, particle effects, screen shake
+  and the base breakdown sequence are merged (PR #4). Validation: level layout check, 16 logic
+  checks (stage progression, eagle rules, lives/respawn, power-ups, shovel timer, enemy cap),
+  8 random-play runs with no exceptions, sprite sheet and symmetry checks, empty browser console.
+  Playtest on a phone is still pending (M3).
+- M2: done. Schema, API, migration runner, config, `.htaccess`, client sign-in and leaderboard,
+  and smoke test are in place. Local DB is `ai_agent_local` with `bc_` table prefixes because the
+  local MariaDB root account is unavailable; the host deploy uses a dedicated database.
+  Validation: PHP lint clean, 19/19 API smoke checks, browser sign-up + score save + board refresh
+  with no console errors.
+- M3: done. Capacitor project and APK workflow merged (PR #2). Release `v0.1.0` has
+  `BattleCity-v0.1.0-debug.apk`. Release signing not set up. Device playtest pending.
+- Local deploy: done. `scripts/deploy-local.ps1` serves `web/` and `/api/` at
+  `http://localhost:8090/` (stop with `-Stop`).
+- M4 (host deploy): blocked. FTP to `co542363.tw1.ru` returned `503 Access denied` after the first
+  upload attempts.

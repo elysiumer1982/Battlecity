@@ -1,0 +1,13 @@
+Options -Indexes
+RewriteEngine On
+
+# pass the Authorization header through to PHP (needed on some Apache/FastCGI setups)
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# never serve source, config or migrations over HTTP
+RewriteRule ^(src/|config\.php|migrate\.php|\.) - [F]
+
+# every other request goes to the front controller
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]

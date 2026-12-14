@@ -46,6 +46,8 @@ export class Game {
   reset() {
     this.score = 0;
     this.lives = 3;
+    this.totalKills = 0;
+    this.runId = (this.runId || 0) + 1;
     this.startStage(0);
   }
 
@@ -318,6 +320,7 @@ export class Game {
     this.enemies = this.enemies.filter((x) => x.alive);
     this.score += POINTS[e.type];
     this.killed += 1;
+    this.totalKills += 1;
     this.emit("explode", { x: e.x + TANK / 2, y: e.y + TANK / 2, size: "tank", kind: e.type });
     if (e.drop) this.spawnPowerup();
   }

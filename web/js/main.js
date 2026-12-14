@@ -2,6 +2,7 @@ import { Game } from "./game.js";
 import { render, W, H } from "./render.js";
 import { Effects } from "./fx.js";
 import * as audio from "./audio.js";
+import { initAccount, checkRun } from "./account.js";
 
 const canvas = document.getElementById("screen");
 const ctx = canvas.getContext("2d");
@@ -44,8 +45,13 @@ function restart() {
 
 // Browsers only allow audio after a user gesture, so the first input starts the AudioContext.
 window.addEventListener("pointerdown", () => audio.unlock());
+function typingInField(e) {
+  return e.target instanceof HTMLElement && e.target.closest("input, textarea") !== null;
+}
+
 window.addEventListener("keydown", (e) => {
   audio.unlock();
+  if (typingInField(e)) return;
   if (e.code in KEYS) {
     press(KEYS[e.code]);
     e.preventDefault();
@@ -62,6 +68,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 window.addEventListener("keyup", (e) => {
+  if (typingInField(e)) return;
   if (e.code in KEYS) release(KEYS[e.code]);
   else if (e.code === "Space" || e.code === "KeyJ") fire = false;
 });
@@ -98,11 +105,14 @@ for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
   fireBtn.addEventListener(type, () => { fire = false; });
 }
 
+initAccount();
+
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (!paused) game.update(dt, { dir: currentDir(), fire });
+  checkRun(game);
   for (const ev of game.drainEvents()) {
     audio.handle(ev);
     fx.handle(ev);

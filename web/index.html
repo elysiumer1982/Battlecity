@@ -18,7 +18,24 @@
       </div>
       <button class="fire" data-fire aria-label="Fire">FIRE</button>
     </div>
-    <p class="keys">Arrows / WASD move &middot; Space fire &middot; P pause &middot; Enter restart</p>
+    <p class="keys">Arrows / WASD move &middot; Space fire &middot; P pause &middot; M mute &middot; Enter restart</p>
+    <section id="account">
+      <form id="auth-form" autocomplete="on">
+        <input id="username" name="username" placeholder="username" maxlength="20" autocomplete="username">
+        <input id="password" name="password" type="password" placeholder="password" maxlength="72" autocomplete="current-password">
+        <button id="login" type="button">Sign in</button>
+        <button id="register" type="button">Register</button>
+      </form>
+      <div id="session" hidden>
+        <span id="who"></span>
+        <button id="logout" type="button">Sign out</button>
+      </div>
+      <p id="msg" role="status"></p>
+    </section>
+    <section id="board">
+      <h2>Top scores</h2>
+      <ol id="scores"></ol>
+    </section>
   </main>
   <script type="module" src="js/main.js"></script>
 </body>
