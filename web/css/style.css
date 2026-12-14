@@ -78,3 +78,71 @@ button {
   font-size: 12px;
   color: #78909c;
 }
+
+#account {
+  margin-top: 16px;
+}
+
+#auth-form,
+#session {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  align-items: center;
+}
+
+#auth-form[hidden],
+#session[hidden] {
+  display: none;
+}
+
+#account input {
+  background: #0f1820;
+  color: #e3eaf0;
+  border: 1px solid #1c2a36;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 14px;
+  width: 160px;
+}
+
+#account button {
+  font-size: 14px;
+  padding: 8px 14px;
+}
+
+#msg {
+  min-height: 20px;
+  font-size: 13px;
+  color: #90caf9;
+}
+
+#msg.error {
+  color: #ef9a9a;
+}
+
+#board {
+  margin-top: 12px;
+  text-align: left;
+}
+
+#board h2 {
+  font-size: 16px;
+  margin: 8px 0;
+  color: #cfd8dc;
+}
+
+#scores {
+  margin: 0;
+  padding-left: 22px;
+  font-family: monospace;
+  font-size: 14px;
+}
+
+#scores li {
+  display: flex;
+  justify-content: space-between;
+  max-width: 320px;
+  padding: 2px 0;
+}

@@ -40,8 +40,11 @@ if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyCon
 }
 
 New-Item -ItemType Directory -Force -Path $state | Out-Null
-$proc = Start-Process -FilePath $Php -ArgumentList @('-S', "127.0.0.1:$Port", '-t', $web) `
+if (-not (Test-Path (Join-Path $state 'php-server.in.txt'))) { New-Item -ItemType File -Path (Join-Path $state 'php-server.in.txt') | Out-Null }
+$router = Join-Path $PSScriptRoot 'dev-router.php'
+$proc = Start-Process -FilePath $Php -ArgumentList @('-S', "127.0.0.1:$Port", '-t', $web, $router) `
   -WorkingDirectory $root -WindowStyle Hidden -PassThru `
+  -RedirectStandardInput (Join-Path $state 'php-server.in.txt') `
   -RedirectStandardError (Join-Path $state 'php-server.err.log') `
   -RedirectStandardOutput (Join-Path $state 'php-server.out.log')
 Set-Content -Path $pidFile -Value $proc.Id
@@ -58,4 +61,4 @@ if (-not $ok) {
   Stop-Server
   throw "server did not answer on $url; see .local\php-server.err.log"
 }
-Write-Output "BattleCity is running at $url (pid $($proc.Id))"
+Write-Output "BattleCity is running at $url (pid $($proc.Id)); API at ${url}api/health"
