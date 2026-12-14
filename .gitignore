@@ -1,3 +1,6 @@
+# local runtime state (PID files, server logs)
+.local/
+
 # secrets: never commit
 ftp.env
 config.php

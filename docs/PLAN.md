@@ -51,5 +51,6 @@ Validation: CI green, APK installs on an Android device, touch controls work.
 
 - M1: web client implemented (3 stages, 3 enemy types, 5 power-ups, lives, touch controls). Validation done: level layout check, 16 logic checks (stage progression, eagle rules, lives/respawn, power-ups, shovel timer, enemy cap), 8 random-play runs with no exceptions, browser screenshot with empty console. Playtest on a phone is still pending (M3).
 - M2: not started
-- M3: not started
-- M4: not started
+- M3: done. Capacitor project and APK workflow merged (PR #2). Release `v0.1.0` has `BattleCity-v0.1.0-debug.apk`. Release signing not set up. Device playtest pending.
+- Local deploy: done. `scripts/deploy-local.ps1` serves `web/` at `http://localhost:8090/` (stop with `-Stop`).
+- M4 (host deploy): blocked. FTP to `co542363.tw1.ru` returned `503 Access denied` after the first upload attempts.
