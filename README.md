@@ -2,6 +2,8 @@
 
 A tank-defence game in the spirit of the 1990 8-bit classic: protect the Eagle base, clear every enemy in each stage, collect power-ups.
 
+Live: <https://co542363.tw1.ru/battlecity/> (`/battlecity/api/` for the JSON API).
+
 - **Web**: plain JavaScript (ES modules) + Canvas 2D, no build step. Served as static files.
 - **Backend**: PHP 8.2 + MySQL 8.4 JSON API (accounts, scores, saves).
 - **Android**: Capacitor WebView shell around the same web client, APK built in GitHub Actions and attached to GitHub Releases.
