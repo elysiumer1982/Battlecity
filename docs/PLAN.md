@@ -48,6 +48,7 @@ with no console errors.
 ## M3 — Android APK
 
 - Capacitor project in `android/`, loads the web client, API base URL configurable
+  through the `API_BASE_URL` repository variable (`web/config.js`)
 - GitHub Actions workflow: JDK 17, Android SDK, `assembleDebug` (and `assembleRelease` when signing secrets exist) on push to `main` and on tags `v*`
 - tagged builds create a GitHub Release with the APK attached
 

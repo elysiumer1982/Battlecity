@@ -1,6 +1,10 @@
-// Small fetch wrapper for the PHP API. The base is relative, so the same build works at
-// http://localhost:8090/ and at https://<host>/battlecity/ (both serve api/ next to the client).
-const BASE = new URL("api/", window.location.href).href;
+// Small fetch wrapper for the PHP API. The base is relative by default, so the same
+// build works at http://localhost:8090/ and at https://<host>/battlecity/ (both serve
+// api/ next to the client). An absolute base can be supplied by web/config.js for
+// builds that run away from the API, such as the Android WebView.
+const override = (window.BATTLECITY_API_BASE || "").trim();
+const base = override ? (override.endsWith("/") ? override : `${override}/`) : "api/";
+const BASE = new URL(base, window.location.href).href;
 const TOKEN_KEY = "bc_token";
 const USER_KEY = "bc_user";
 
