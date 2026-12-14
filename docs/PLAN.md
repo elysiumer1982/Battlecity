@@ -54,6 +54,9 @@ with no console errors.
 
 Validation: CI green, APK installs on an Android device, touch controls work.
 
+Result: CI green for `v0.1.0`–`v0.3.0`; the `v0.3.0` debug APK installs and runs on a real Android
+device and the touch controls respond. The build stays debug-signed until signing secrets are added.
+
 ## M4 — deployment
 
 - Web and API uploaded to `public_html/battlecity/` by FTP using the `.new` then rename rule
@@ -68,7 +71,7 @@ Validation: CI green, APK installs on an Android device, touch controls work.
   and the base breakdown sequence are merged (PR #4). Validation: level layout check, 16 logic
   checks (stage progression, eagle rules, lives/respawn, power-ups, shovel timer, enemy cap),
   8 random-play runs with no exceptions, sprite sheet and symmetry checks, empty browser console.
-  Playtest on a phone is still pending (M3).
+  Playtest on an Android device is done: the APK installs, runs and the touch controls work (M3).
 - M2: done. Schema, API, migration runner, config, `.htaccess`, client sign-in and leaderboard,
   and smoke test are in place. Local DB is `ai_agent_local` with `bc_` table prefixes because the
   local MariaDB root account is unavailable. The host uses the existing `co542363_ely` database
@@ -78,7 +81,8 @@ Validation: CI green, APK installs on an Android device, touch controls work.
 - M3: done. Capacitor project and APK workflow merged (PR #2). Release `v0.3.0` has
   `BattleCity-v0.3.0-debug.apk` built with `API_BASE_URL` pointing at the live host API
   (verified inside the APK's `assets/public/config.js`); `v0.2.0` remains as the offline build.
-  Release signing not set up. Device playtest pending.
+  Release signing not set up (debug signature only). Device playtest passed: installs and runs on
+  Android, touch controls work.
 - Local deploy: done. `scripts/deploy-local.ps1` serves `web/` and `/api/` at
   `http://localhost:8090/` (stop with `-Stop`).
 - M4 (host deploy): done. Live at `https://co542363.tw1.ru/battlecity/` with the API at
