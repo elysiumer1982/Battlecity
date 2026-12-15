@@ -9,6 +9,8 @@ export const POWER_TYPES = ["star", "helmet", "clock", "grenade", "shovel"];
 const MAX_ON_FIELD = 4;
 const SPAWN_GAP = 1.6;
 export const BASE_FALL_TIME = 2.6;
+// Seconds a tank keeps gliding after it leaves an ice tile or stops steering on ice.
+const ICE_SLIDE = 0.32;
 const SPEED = { player: 48, ally: 44, basic: 26, fast: 58, armor: 26 };
 const HP = { basic: 1, fast: 1, armor: 4 };
 const POINTS = { basic: 100, fast: 200, armor: 400 };
@@ -102,7 +104,7 @@ export class Game {
       type, team: "player",
       x: spawn.col * TILE, y: spawn.row * TILE,
       dir: 0, star: 0, shield: 0, alive: true, cooldown: 0, moveTimer: 0, hp: 1,
-      think: 0, stuck: 0, detour: 0, detourDir: 0, respawnTimer: 0,
+      think: 0, stuck: 0, detour: 0, detourDir: 0, respawnTimer: 0, slide: 0, slideDir: 0,
     };
   }
 
@@ -180,10 +182,7 @@ export class Game {
     const p = this.player;
     if (!p.alive) return;
     if (p.cooldown > 0) p.cooldown -= dt;
-    if (input.dir !== null && input.dir !== undefined) {
-      p.dir = input.dir;
-      this.playerMoving = this.moveTank(p, SPEED.player * dt);
-    }
+    this.playerMoving = this.driveTank(p, input.dir ?? null, dt);
     if (input.fire && p.cooldown <= 0 && this.fire(p)) p.cooldown = 0.35;
   }
 
@@ -214,7 +213,7 @@ export class Game {
       else if (Math.abs(a.y - by) > TILE * 1.5) a.dir = a.y > by ? 0 : 2;
     }
 
-    const moved = this.moveTank(a, SPEED.ally * dt);
+    const moved = this.driveTank(a, a.dir, dt);
     if (!moved && !target) a.dir = (a.dir + 1 + Math.floor(this.rng() * 3)) % 4;
     if (!moved && target) {
       a.stuck += dt;
@@ -280,6 +279,7 @@ export class Game {
     tank.stuck = 0;
     tank.detour = 0;
     tank.respawnTimer = 0;
+    tank.slide = 0;
     return true;
   }
 
@@ -345,6 +345,47 @@ export class Game {
     return false;
   }
 
+  // Ice tiles: a tank that moves on ice keeps gliding in its travel direction for a
+  // moment (ICE_SLIDE seconds), even after the input stops or turns elsewhere. The
+  // same helper drives the player, the AI ally and the enemies.
+  isIce(t) {
+    const c = Math.floor((t.x + TANK / 2) / TILE);
+    const r = Math.floor((t.y + TANK / 2) / TILE);
+    return r >= 0 && c >= 0 && r < GRID && c < GRID && this.grid[r][c] === "I";
+  }
+
+  driveTank(t, desiredDir, dt) {
+    const speed = SPEED[t.type];
+    const ice = this.isIce(t);
+    const sliding = t.slide > 0;
+
+    if (desiredDir !== null && desiredDir !== undefined) {
+      if (sliding && desiredDir !== t.slideDir) {
+        // Still gliding the old way: the turn waits until the slide runs out.
+      } else {
+        t.dir = desiredDir;
+        const moved = this.moveTank(t, speed * dt);
+        if (moved && ice) {
+          t.slide = ICE_SLIDE;
+          t.slideDir = t.dir;
+        } else if (!moved) {
+          t.slide = 0;
+        }
+        return moved;
+      }
+    }
+
+    if (t.slide > 0) {
+      t.dir = t.slideDir;
+      const factor = Math.max(0.35, t.slide / ICE_SLIDE);
+      const moved = this.moveTank(t, speed * factor * dt);
+      t.slide = Math.max(0, t.slide - dt);
+      if (!moved) t.slide = 0;
+      return moved;
+    }
+    return false;
+  }
+
   activeBullets(owner) {
     return this.bullets.filter((b) => b.owner === owner).length;
   }
@@ -377,7 +418,7 @@ export class Game {
         e.dir = Math.floor(this.rng() * 4);
         e.turn = 0.8 + this.rng() * 1.6;
       }
-      if (!this.moveTank(e, SPEED[e.type] * dt)) {
+      if (!this.driveTank(e, e.dir, dt)) {
         e.dir = (e.dir + 1 + Math.floor(this.rng() * 3)) % 4;
         e.turn = 0.3 + this.rng() * 0.5;
       }
@@ -504,6 +545,7 @@ export class Game {
     this.enemies.push({
       type, team: "enemy", x, y, dir: 2, hp: HP[type], alive: true, moveTimer: 0,
       cooldown: 1 + this.rng() * 1.5, turn: 0.5, flash: 0, drop: DROP_AT.has(this.spawned),
+      slide: 0, slideDir: 0,
     });
     this.spawnTimer = SPAWN_GAP;
   }

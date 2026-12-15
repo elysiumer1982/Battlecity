@@ -110,6 +110,17 @@ Validation
   playable tile (treating bricks as destructible) or has fewer than 30 open tiles before shooting.
   The Android workflow runs it before building the APK.
 
+## M8 — ice physics
+
+- ice tiles now have inertia: a tank moving on ice keeps gliding in its travel direction for up to
+  0.32 s after the input is released (about 10 px at player speed, slowing down), and a turn
+  requested while still gliding is applied once the slide ends
+- the same `driveTank()` helper moves the player, the AI ally and the enemies, so all three slide
+  on ice; enemies on ice keep their heading until they hit something, and frozen/dead tanks reset
+  cleanly on respawn
+- normal ground is unchanged: releasing the direction stops the tank immediately (verified: 0 px
+  drift), ice glide is ~9.9 px after release
+
 ## Current status
 
 - M1: done. Web client with 3 stages, 3 enemy types, 5 power-ups, lives and touch controls.
@@ -154,3 +165,6 @@ Validation
 - M7: done. Level 2 corner spawns and all three level 3 spawn pockets were opened; every enemy
   spawn now reaches the whole playable field with 66-118 open tiles. `scripts/check-levels.mjs`
   guards this in CI; shipped in `v0.6.1`.
+- M8: done. Ice inertia for player, AI ally and enemies (0.32 s glide, turn deferred while
+  sliding); verified with a Node simulation (glide ~9.9 px, zero drift on normal ground, 411
+  slide frames across player/ally/enemies on level 3, no NaN positions). Shipped in `v0.6.1`.
