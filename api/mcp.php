@@ -57,7 +57,7 @@ function mcp_tools(): array
     return [
         [
             'name' => 'create_survival_map',
-            'description' => 'Generate a new, validated 13x13 Battle City survival map with the configured LLM (GLM) and return {rows, meta}. Invalid model output is retried/corrected and finally replaced by a procedural fallback.',
+            'description' => 'Generate a new, validated 13x13 Battle City survival map with the configured AI providers (Gemini, OpenRouter GLM, Groq, Cerebras, optional custom; failover in order) and return {rows, meta}. Invalid model output is retried/corrected and finally replaced by a procedural fallback.',
             'inputSchema' => [
                 'type' => 'object',
                 'properties' => [

@@ -232,6 +232,17 @@ Validation
   `docs/HOSTING.md` updated
 - verified: local Go provider still works via providers list (`provider=opencode-go`), MCP
   create returns provider, and a dead first provider is skipped to the next configured provider
+- Gemini live check: `gemini-2.5-flash-lite` now returns 404 ("no longer available to new users,
+  use gemini-3.5-flash-lite"); switched the default to `gemini-3.5-flash-lite`, first attempt
+  produced a valid map in ~5 s (`source=ai provider=gemini attempts=1`) on the local machine;
+  defaults updated in config example, deploy.env, installer and docs
+- host location check (co542363.tw1.ru): Gemini 400 "User location is not supported", OpenRouter
+  403 security policy, Groq 403, Cerebras Cloudflare 403; Mistral (401) and SambaNova (200 models,
+  including GLM-5.3) are reachable, GitHub Models returns plain "OK" and Pollinations limits
+  anonymous replies to 1 per 45 s. Added `mistral` and `sambanova` providers to config example,
+  deploy.env and installer; host config keeps Gemini first with `opencode-go` temporarily last
+  until a host-reachable free key (Mistral/SambaNova) is added or the host moves to a supported
+  region
 
 ## Current status
 
