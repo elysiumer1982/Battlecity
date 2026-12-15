@@ -81,6 +81,7 @@ function showMenu() {
   fire = false;
   haptics.stop();
   audio.setEngine(false);
+  audio.stopStageTrack();
   game.drainEvents();
   syncChrome();
 }
@@ -96,6 +97,7 @@ function openHelpFromGame() {
   fire = false;
   haptics.stop();
   audio.setEngine(false);
+  audio.pauseStageTrack();
   syncChrome();
 }
 
@@ -106,6 +108,7 @@ function closeHelpOverlay() {
   held.length = 0;
   fire = false;
   syncChrome();
+  if (!paused) audio.resumeStageTrack();
 }
 
 function restart() {
@@ -122,6 +125,9 @@ function setPaused(next) {
   if (paused) {
     haptics.stop();
     audio.setEngine(false);
+    audio.pauseStageTrack();
+  } else {
+    audio.resumeStageTrack();
   }
   syncPauseButton();
 }

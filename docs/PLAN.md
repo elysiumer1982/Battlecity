@@ -154,6 +154,16 @@ Validation
   frame pump: menu Help BACK stays in menu, pause/resume freeze and resume, HELP overlay pauses
   and resumes, Esc closes it, no frame/console errors
 
+## M12 — stage-start music
+
+- the user-supplied `1 - Track 1.mp3` (5.18 s, album tag "Battle City") is bundled as
+  `web/audio/stage-start.mp3` and plays once at the start of every stage (stage 1 via the menu,
+  later stages on stage clear) instead of the synthesized stage-start jingle
+- the track is a plain `Audio` element with preload, so it works before WebAudio unlock; blocked
+  autoplay is ignored silently
+- respects the sound setting (muted skips and stops it), pauses/resumes with `PAUSE`/`HELP`
+  overlays, and stops/resets when leaving to the menu
+
 ## Current status
 
 - M1: done. Web client with 3 stages, 3 enemy types, 5 power-ups, lives and touch controls.
@@ -210,3 +220,6 @@ Validation
 - M11: done, extended in `v0.6.4`. Help gained a BACK row matching the Options style, tapping it
   no longer starts a game, and the game screen bar now has EXIT / PAUSE-RESUME / HELP; Help opened
   from a game pauses it and BACK resumes it (verified with a deterministic frame-pump harness).
+- M12: done. `web/audio/stage-start.mp3` (from the root `1 - Track 1.mp3`) plays at the start of
+  every stage, pauses with Pause/Help and stops in the menu; verified playback hook, mute skip and
+  HTTP 200 (68 822 bytes, audio/mpeg). Shipped in `v0.6.5`.

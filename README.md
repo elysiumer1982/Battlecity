@@ -10,7 +10,7 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.6.4`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.6.4.apk>
+- Direct APK (`v0.6.5`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.6.5.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). From `v0.5.0` on the APK is
 signed with a stable release key, so newer versions install straight over older ones. Builds up to
@@ -32,6 +32,10 @@ installing `v0.5.0` or newer; after that updates keep your setup.
   type (Basic, Fast, Armor) with icons and stats.
 - **OPTIONS**: sound on/off and vibration on/off (the vibration row shows `N/A` when the browser
   has no Vibration API). Both choices persist in `localStorage`.
+
+Audio: each stage opens with the bundled `web/audio/stage-start.mp3` jingle (plays once per
+stage, respects the sound on/off setting and pauses with Pause/Help/EXIT); shots, engines, impacts,
+explosions and pickups are synthesized with WebAudio.
 
 Gameplay rules: brick walls break, steel needs the Star upgrade, water stops tanks, bushes hide
 tanks. On **ice** every tank — the player, the AI ally and the enemies — keeps gliding in its
