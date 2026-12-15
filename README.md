@@ -10,7 +10,7 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.3.0`, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.3.0-debug.apk>
+- Direct APK (`v0.4.0`, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.4.0-debug.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). Android may warn about
 installing a debug-signed app; allow installation from the browser/file manager to proceed.
@@ -18,7 +18,21 @@ installing a debug-signed app; allow installation from the browser/file manager 
 - **Web**: plain JavaScript (ES modules) + Canvas 2D, no build step. Served as static files.
 - **Backend**: PHP 8.2 + MySQL 8.4 JSON API (accounts, scores, saves).
 - **Android**: Capacitor WebView shell around the same web client, APK built in GitHub Actions and attached to GitHub Releases.
-- **Scope v1**: 3 stages, single player, scores.
+- **Scope v1**: 3 stages, start menu with 1 player, 2 players (AI co-op) and Help, scores.
+
+## Modes and controls
+
+- **1 PLAYER**: the classic solo run; 3 lives.
+- **2 PLAYERS (AI CO-OP)**: a second green tank driven by the AI fights alongside you, chases and
+  shoots the nearest enemy, guards the eagle when the field is clear and respawns on its own
+  (both tanks have 3 lives, shown in the HUD; the score is shared).
+- **HELP**: describes every power-up (Star, Helmet, Clock, Grenade, Shovel) and every enemy tank
+  type (Basic, Fast, Armor) with icons and stats.
+
+Menu: `Up/Down` select, `Enter/Space` confirm, tap or click an item; in Help `Left/Right` flips
+pages and `Enter/Esc` goes back. In game: arrows / WASD move, `Space` fire, `P` pause, `M` mute,
+`V` vibration, `Enter` restart (returns to the menu), plus the on-screen D-pad and FIRE button on
+touch devices.
 
 Planning docs: [`docs/STACK_ANALYSIS.md`](docs/STACK_ANALYSIS.md), [`docs/PLAN.md`](docs/PLAN.md), [`docs/API.md`](docs/API.md).
 
@@ -65,7 +79,9 @@ Secrets and variables → Actions → Variables) to the absolute API base, for e
 `https://<host>/battlecity/api/`. The workflow writes it into `web/config.js` before packaging.
 Leave the variable unset to keep the default relative base (offline play; scores disabled).
 
-Release `v0.3.0` was built with `API_BASE_URL` set to the live API; `v0.2.0` is the offline build.
+Releases `v0.3.0` and `v0.4.0` were built with `API_BASE_URL` set to the live API; `v0.2.0` is the
+offline build. Install `v0.4.0` over `v0.3.0` only after uninstalling the older debug build
+(each CI run signs with its own debug key).
 
 ## Haptics
 

@@ -1,6 +1,6 @@
 # BattleCity plan
 
-Stack and rationale: [STACK_ANALYSIS.md](STACK_ANALYSIS.md). Repo: `elysiumer1982/Battlecity` (private).
+Stack and rationale: [STACK_ANALYSIS.md](STACK_ANALYSIS.md). Repo: `elysiumer1982/Battlecity` (public).
 
 Gate rule: a milestone is done only when its validation checklist passes and the change is merged to `main` through a PR.
 
@@ -64,6 +64,28 @@ device and the touch controls respond. The build stays debug-signed until signin
 - smoke test: `GET /battlecity/`, `GET /battlecity/api/health`, full API smoke, browser sign-up
 - rollback: first deploy, so no previous build; later deploys will keep `battlecity.prev/`
 
+## M5 — start menu and AI co-op
+
+- start menu drawn on the canvas: `1 PLAYER`, `2 PLAYERS (AI CO-OP)`, `HELP`
+- help screens: all five power-ups and all three enemy tank types with stats and icons;
+  `LEFT/RIGHT` switches pages, `ENTER/ESC` returns to the menu
+- menu works with `UP/DOWN` + `ENTER/Space`, the on-screen D-pad + FIRE, and tapping/clicking
+  an item; the touch controls stay usable inside the menu
+- `2 PLAYERS (AI CO-OP)`: the player (yellow) is joined by an AI ally (green) that spawns on the
+  other side of the eagle, chases and shoots the nearest enemy, sidesteps walls, guards the eagle
+  when the field is clear and respawns on its own with a 2 s shield; both tanks have 3 lives shown
+  in the HUD, share the score and can pick up power-ups (Star/Helmet apply to the picker)
+- game over / victory returns to the menu instead of restarting the same mode
+
+Validation
+- menu navigation (keyboard, tap) and both help pages render without console errors
+- solo mode unchanged: one tank, lives/respawn, stage clear to stage 2/3, victory
+- co-op: ally moves and fires, ally death keeps the game running and respawns after 1.2 s,
+  player death pauses 1.2 s and respawns (both return with a 2 s shield), both out of lives ends
+  the game, next stage keeps the ally and the remaining lives, power-up upgrades the tank that
+  picked it up
+- HUD shows both life counters in co-op and only the player counter in solo
+
 ## Current status
 
 - M1: done. Web client with 3 stages, 3 enemy types, 5 power-ups, lives and touch controls.
@@ -92,3 +114,7 @@ device and the touch controls respond. The build stays debug-signed until signin
   applied and the one-time script removed; 19/19 host smoke checks pass; CORS preflight for
   `https://localhost` (Capacitor) returns the expected headers; browser sign-up and score save
   work; test rows were removed, so the leaderboard starts empty.
+- M5: done. Start menu (`1 PLAYER`, `2 PLAYERS (AI CO-OP)`, `HELP`), help pages for all power-ups
+  and enemy tank types, and the AI co-op partner are merged; release `v0.4.0` bundles them together
+  with the haptics. Validation: canvas snapshots of the menu and both help pages, solo/co-op logic
+  runs (respawn, stage carry-over, power-ups, game over), no console errors.

@@ -3,6 +3,8 @@ export const TILE = 16;
 export const GRID = 13;
 export const EAGLE = { row: 12, col: 6 };
 export const PLAYER_SPAWN = { row: 12, col: 9 };
+// Co-op partner starts on the other side of the eagle.
+export const ALLY_SPAWN = { row: 12, col: 3 };
 export const ENEMY_SPAWNS = [
   { row: 0, col: 0 },
   { row: 0, col: 6 },
@@ -72,6 +74,7 @@ export function parseLevel(rows, index = 0) {
   };
   ENEMY_SPAWNS.forEach((p) => check(p, "enemy spawn"));
   check(PLAYER_SPAWN, "player spawn");
+  check(ALLY_SPAWN, "co-op spawn");
   if (grid[EAGLE.row][EAGLE.col] !== "E") throw new Error(`${label}: eagle missing`);
   return grid;
 }

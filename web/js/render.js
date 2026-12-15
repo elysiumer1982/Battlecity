@@ -118,11 +118,11 @@ function drawField(ctx, game, t) {
       ctx.drawImage(sprite, e.x, e.y);
     }
   }
-  const p = game.player;
-  if (p.alive) {
-    const frame = p.moveTimer > 0 ? Math.floor(t * 12) % 2 : 0;
-    ctx.drawImage(tankSprite("player", p.dir, frame, p.star), p.x, p.y);
-    if (p.shield > 0) drawShield(ctx, p, t);
+  for (const tank of game.players()) {
+    if (!tank.alive) continue;
+    const frame = tank.moveTimer > 0 ? Math.floor(t * 12) % 2 : 0;
+    ctx.drawImage(tankSprite(tank.type, tank.dir, frame, tank.star), tank.x, tank.y);
+    if (tank.shield > 0) drawShield(ctx, tank, t);
   }
   ctx.fillStyle = C.hud;
   for (const b of game.bullets) ctx.fillRect(Math.round(b.x), Math.round(b.y), BULLET, BULLET);
@@ -156,11 +156,15 @@ function drawHud(ctx, game, muted) {
     ctx.fillStyle = C.enemyIcon;
     ctx.fillRect(230 + (i % 2) * 9, 22 + Math.floor(i / 2) * 9, 5, 5);
   }
-  ctx.drawImage(tankSprite("player", 0, 0, 0), 228, 146, 8, 8);
-  text(ctx, `x${Math.max(0, game.lives)}`, 240, 150);
-  text(ctx, `ST ${game.stage + 1}`, 230, 170);
-  text(ctx, `${TOTAL_ENEMIES - remaining}/${TOTAL_ENEMIES}`, 230, 180);
-  text(ctx, muted ? "M:OFF" : "M:ON", 230, 200);
+  ctx.drawImage(tankSprite("player", 0, 0, 0), 228, 144, 8, 8);
+  text(ctx, `x${Math.max(0, game.lives)}`, 239, 148);
+  if (game.ally) {
+    ctx.drawImage(tankSprite("ally", 0, 0, 0), 228, 155, 8, 8);
+    text(ctx, `x${Math.max(0, game.lives2)}`, 239, 159);
+  }
+  text(ctx, `ST ${game.stage + 1}`, 230, 174);
+  text(ctx, `${TOTAL_ENEMIES - remaining}/${TOTAL_ENEMIES}`, 230, 184);
+  text(ctx, muted ? "M:OFF" : "M:ON", 230, 204);
 }
 
 function overlay(ctx, game) {
