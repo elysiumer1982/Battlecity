@@ -1,4 +1,4 @@
-import { TILE, GRID, PLAYER_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js";
+import { TILE, GRID, PLAYER_SPAWN, ALLY_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js";
 
 export const FIELD = GRID * TILE;
 export const TANK = 15;
@@ -9,14 +9,30 @@ export const POWER_TYPES = ["star", "helmet", "clock", "grenade", "shovel"];
 const MAX_ON_FIELD = 4;
 const SPAWN_GAP = 1.6;
 export const BASE_FALL_TIME = 2.6;
-const SPEED = { player: 48, basic: 26, fast: 58, armor: 26 };
+const SPEED = { player: 48, ally: 44, basic: 26, fast: 58, armor: 26 };
 const HP = { basic: 1, fast: 1, armor: 4 };
 const POINTS = { basic: 100, fast: 200, armor: 400 };
-const BULLET_SPEED = { player: 120, basic: 80, fast: 100, armor: 80 };
+const BULLET_SPEED = { player: 120, ally: 120, basic: 80, fast: 100, armor: 80 };
 // cumulative odds for basic / fast; the rest are armor. Stage 1 is mostly basic tanks.
 const TYPE_MIX = [[0.7, 0.9], [0.5, 0.8], [0.4, 0.7]];
 // the 4th, 11th and 18th enemies carry a power-up
 const DROP_AT = new Set([4, 11, 18]);
+
+// Facts shown on the help screen, kept next to the values they describe.
+export const HELP = {
+  powerups: [
+    { kind: "star", glyph: "S", name: "STAR", text: "CANNON UP, 3 BREAKS STEEL" },
+    { kind: "helmet", glyph: "H", name: "HELMET", text: "SHIELD FOR 10 SECONDS" },
+    { kind: "clock", glyph: "C", name: "CLOCK", text: "FREEZES ENEMIES FOR 6s" },
+    { kind: "grenade", glyph: "G", name: "GRENADE", text: "DESTROYS EVERY ENEMY" },
+    { kind: "shovel", glyph: "K", name: "SHOVEL", text: "BASE WALL TURNS TO STEEL" },
+  ],
+  enemies: [
+    { kind: "basic", name: "BASIC", text: "SLOW, 1 HIT, 100 PTS" },
+    { kind: "fast", name: "FAST", text: "QUICK, 1 HIT, 200 PTS" },
+    { kind: "armor", name: "ARMOR", text: `${HP.armor} HITS, ${POINTS.armor} PTS` },
+  ],
+};
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const SOLID_TANK = new Set(["B", "S", "W", "E"]);
 const SOLID_BULLET = new Set(["B", "S", "E"]);
@@ -29,7 +45,14 @@ export class Game {
   constructor(levels = LEVELS, rng = Math.random) {
     this.levels = levels;
     this.rng = rng;
+    this.mode = "solo";
     this.events = [];
+    this.reset();
+  }
+
+  // "solo" or "coop" (the second tank is driven by the AI ally).
+  start(mode = "solo") {
+    this.mode = mode === "coop" ? "coop" : "solo";
     this.reset();
   }
 
@@ -46,6 +69,7 @@ export class Game {
   reset() {
     this.score = 0;
     this.lives = 3;
+    this.lives2 = 3;
     this.totalKills = 0;
     this.runId = (this.runId || 0) + 1;
     this.startStage(0);
@@ -66,17 +90,28 @@ export class Game {
     this.shovelTiles = [];
     this.baseDestroyed = false;
     this.playerMoving = false;
-    this.player = this.makePlayer();
+    this.player = this.makePlayer("player", PLAYER_SPAWN);
+    this.ally = this.mode === "coop" ? this.makePlayer("ally", ALLY_SPAWN) : null;
     this.state = "intro";
     this.timer = 2.0;
     this.emit("stagestart", { stage: index });
   }
 
-  makePlayer() {
+  makePlayer(type = "player", spawn = PLAYER_SPAWN) {
     return {
-      type: "player", x: PLAYER_SPAWN.col * TILE, y: PLAYER_SPAWN.row * TILE,
+      type, team: "player",
+      x: spawn.col * TILE, y: spawn.row * TILE,
       dir: 0, star: 0, shield: 0, alive: true, cooldown: 0, moveTimer: 0, hp: 1,
+      think: 0, stuck: 0, detour: 0, detourDir: 0, respawnTimer: 0,
     };
+  }
+
+  players() {
+    return this.ally ? [this.player, this.ally] : [this.player];
+  }
+
+  alivePlayers() {
+    return this.players().filter((p) => p.alive);
   }
 
   get remainingEnemies() {
@@ -99,15 +134,7 @@ export class Game {
     }
     if (this.state === "dead") {
       this.timer -= dt;
-      if (this.timer <= 0) {
-        if (this.lives <= 0) this.state = "gameover";
-        else if (!this.blockedTank(this.makePlayer(), PLAYER_SPAWN.col * TILE, PLAYER_SPAWN.row * TILE)) {
-          this.player = this.makePlayer();
-          this.state = "play";
-        } else {
-          this.timer = 0.3;
-        }
-      }
+      if (this.timer <= 0) this.respawnPlayers();
       return;
     }
     if (this.state === "basedestroy") {
@@ -121,6 +148,10 @@ export class Game {
     this.playerMoving = false;
     this.tickTimers(dt);
     this.updatePlayer(dt, input);
+    if (this.ally) {
+      this.updateAlly(dt);
+      if (!this.ally.alive) this.tickAllyRespawn(dt);
+    }
     this.updateEnemies(dt);
     this.updateBullets(dt);
     this.spawnEnemies(dt);
@@ -132,9 +163,10 @@ export class Game {
   }
 
   tickTimers(dt) {
-    const p = this.player;
-    if (p.shield > 0) p.shield -= dt;
-    if (p.moveTimer > 0) p.moveTimer -= dt;
+    for (const p of this.players()) {
+      if (p.shield > 0) p.shield -= dt;
+      if (p.moveTimer > 0) p.moveTimer -= dt;
+    }
     if (this.frozen > 0) this.frozen -= dt;
     if (this.shovelTimer > 0) {
       this.shovelTimer -= dt;
@@ -155,9 +187,115 @@ export class Game {
     if (input.fire && p.cooldown <= 0 && this.fire(p)) p.cooldown = 0.35;
   }
 
+  // The co-op partner: chase the closest enemy, line up on an axis, fire. It backs
+  // off the eagle when the field is clear and sidesteps when a wall blocks the path.
+  updateAlly(dt) {
+    const a = this.ally;
+    if (!a.alive) return;
+    if (a.cooldown > 0) a.cooldown -= dt;
+    if (a.detour > 0) a.detour -= dt;
+
+    const target = this.closestEnemy(a);
+    a.think -= dt;
+    if (a.think <= 0 || !target) a.think = 0.15;
+
+    if (a.detour > 0) {
+      a.dir = a.detourDir;
+    } else if (target) {
+      const dx = target.x - a.x;
+      const dy = target.y - a.y;
+      if (Math.abs(dy) < TILE * 0.6) a.dir = dx > 0 ? 1 : 3;
+      else if (Math.abs(dx) < TILE * 0.6) a.dir = dy > 0 ? 2 : 0;
+      else a.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
+    } else {
+      // No enemies on the field: sit next to the eagle instead of wandering off.
+      const bx = EAGLE.col * TILE, by = EAGLE.row * TILE;
+      if (Math.abs(a.x - bx) > TILE * 1.5) a.dir = a.x > bx ? 3 : 1;
+      else if (Math.abs(a.y - by) > TILE * 1.5) a.dir = a.y > by ? 0 : 2;
+    }
+
+    const moved = this.moveTank(a, SPEED.ally * dt);
+    if (!moved && !target) a.dir = (a.dir + 1 + Math.floor(this.rng() * 3)) % 4;
+    if (!moved && target) {
+      a.stuck += dt;
+      if (a.stuck > 0.25) {
+        a.detour = 0.6;
+        a.detourDir = (a.dir + (this.rng() < 0.5 ? 1 : 3)) % 4;
+        a.stuck = 0;
+      }
+    } else {
+      a.stuck = 0;
+    }
+
+    if (a.cooldown <= 0 && target && this.linedUp(a, target) && this.fire(a)) a.cooldown = 0.5;
+  }
+
+  closestEnemy(t) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const d = Math.abs(e.x - t.x) + Math.abs(e.y - t.y);
+      if (d < bestDist) {
+        bestDist = d;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  linedUp(t, e) {
+    if (t.dir === 0) return Math.abs(t.x - e.x) < 10 && e.y < t.y;
+    if (t.dir === 2) return Math.abs(t.x - e.x) < 10 && e.y > t.y;
+    if (t.dir === 1) return Math.abs(t.y - e.y) < 10 && e.x > t.x;
+    return Math.abs(t.y - e.y) < 10 && e.x < t.x;
+  }
+
+  respawnPlayers() {
+    const p = this.tryRespawn(this.player, PLAYER_SPAWN, "lives");
+    const a = this.ally ? this.tryRespawn(this.ally, ALLY_SPAWN, "lives2") : false;
+    if (p || a) {
+      this.state = "play";
+      return;
+    }
+    if (this.lives <= 0 && (!this.ally || this.lives2 <= 0)) {
+      this.state = "gameover";
+      return;
+    }
+    this.timer = 0.3; // the spawn tile is still blocked, try again shortly
+  }
+
+  tryRespawn(tank, spawn, livesKey) {
+    if (!tank || tank.alive || this[livesKey] <= 0) return false;
+    const x = spawn.col * TILE;
+    const y = spawn.row * TILE;
+    if (this.blockedTank(tank, x, y)) return false;
+    tank.x = x;
+    tank.y = y;
+    tank.dir = 0;
+    tank.star = 0;
+    tank.shield = 2;
+    tank.alive = true;
+    tank.cooldown = 0;
+    tank.stuck = 0;
+    tank.detour = 0;
+    tank.respawnTimer = 0;
+    return true;
+  }
+
+  tickAllyRespawn(dt) {
+    const a = this.ally;
+    if (a.respawnTimer <= 0) return;
+    a.respawnTimer -= dt;
+    if (a.respawnTimer <= 0) {
+      a.respawnTimer = 0;
+      if (!this.tryRespawn(a, ALLY_SPAWN, "lives2")) a.respawnTimer = 0.3;
+    }
+  }
+
   allTanks() {
     const list = this.enemies.slice();
-    if (this.player.alive) list.push(this.player);
+    for (const p of this.alivePlayers()) list.push(p);
     return list;
   }
 
@@ -212,14 +350,15 @@ export class Game {
   }
 
   fire(t) {
-    const max = t.type === "player" && t.star >= 2 ? 2 : 1;
+    const max = t.team === "player" && t.star >= 2 ? 2 : 1;
     if (this.activeBullets(t) >= max) return false;
     const [dx, dy] = DIRS[t.dir];
     const cx = t.x + TANK / 2 - BULLET / 2;
     const cy = t.y + TANK / 2 - BULLET / 2;
     this.bullets.push({
       x: cx + dx * (TANK / 2), y: cy + dy * (TANK / 2), dir: t.dir, owner: t,
-      speed: BULLET_SPEED[t.type], power: t.type === "player" && t.star >= 3, dead: false,
+      speed: BULLET_SPEED[t.type] || BULLET_SPEED.player,
+      power: t.team === "player" && t.star >= 3, dead: false,
     });
     this.emit("shot", { owner: t.type });
     return true;
@@ -286,7 +425,7 @@ export class Game {
         } else if (ch === "S") {
           if (b.power) this.grid[r][c] = ".";
           this.emit("hit", { x, y, material: "steel", broke: b.power });
-        } else if (ch === "E" && b.owner.type !== "player") {
+        } else if (ch === "E" && b.owner.team === "enemy") {
           this.eagleDestroyed();
         }
         return true;
@@ -296,13 +435,13 @@ export class Game {
   }
 
   bulletTankHit(b) {
-    const targets = b.owner.type === "player" ? this.enemies : (this.player.alive ? [this.player] : []);
+    const targets = b.owner.team === "player" ? this.enemies : this.alivePlayers();
     return targets.find((t) => t.alive && hits(b.x, b.y, BULLET, t.x, t.y, TANK)) || null;
   }
 
   damageTank(t) {
-    if (t.type === "player") {
-      if (t.shield <= 0) this.killPlayer();
+    if (t.team === "player") {
+      if (t.shield <= 0) this.killPlayer(t);
       else this.emit("hit", { x: t.x, y: t.y, material: "steel" });
       return;
     }
@@ -325,13 +464,17 @@ export class Game {
     if (e.drop) this.spawnPowerup();
   }
 
-  killPlayer() {
-    const p = this.player;
-    p.alive = false;
-    p.star = 0;
+  killPlayer(t) {
+    t.alive = false;
+    t.star = 0;
+    this.bullets = this.bullets.filter((b) => b.owner !== t);
+    this.emit("explode", { x: t.x + TANK / 2, y: t.y + TANK / 2, size: "tank", kind: t.type });
+    if (t === this.ally) {
+      this.lives2 -= 1;
+      t.respawnTimer = 1.2;
+      return;
+    }
     this.lives -= 1;
-    this.bullets = this.bullets.filter((b) => b.owner !== p);
-    this.emit("explode", { x: p.x + TANK / 2, y: p.y + TANK / 2, size: "tank", kind: "player" });
     this.state = "dead";
     this.timer = 1.2;
   }
@@ -359,7 +502,7 @@ export class Game {
     this.spawned += 1;
     const type = this.pickType();
     this.enemies.push({
-      type, x, y, dir: 2, hp: HP[type], alive: true, moveTimer: 0,
+      type, team: "enemy", x, y, dir: 2, hp: HP[type], alive: true, moveTimer: 0,
       cooldown: 1 + this.rng() * 1.5, turn: 0.5, flash: 0, drop: DROP_AT.has(this.spawned),
     });
     this.spawnTimer = SPAWN_GAP;
@@ -385,20 +528,20 @@ export class Game {
   }
 
   collectPowerups() {
-    const p = this.player;
-    if (!p.alive) return;
+    const alive = this.alivePlayers();
+    if (!alive.length) return;
     this.powerups = this.powerups.filter((pu) => {
-      if (!hits(p.x, p.y, TANK, pu.x, pu.y, TILE)) return true;
-      this.applyPowerup(pu.type);
+      const picker = alive.find((p) => hits(p.x, p.y, TANK, pu.x, pu.y, TILE));
+      if (!picker) return true;
+      this.applyPowerup(pu.type, picker);
       this.emit("pickup", { kind: pu.type });
       return false;
     });
   }
 
-  applyPowerup(type) {
-    const p = this.player;
-    if (type === "star") p.star = Math.min(3, p.star + 1);
-    else if (type === "helmet") p.shield = 10;
+  applyPowerup(type, picker = this.player) {
+    if (type === "star") picker.star = Math.min(3, picker.star + 1);
+    else if (type === "helmet") picker.shield = 10;
     else if (type === "clock") this.frozen = 6;
     else if (type === "grenade") {
       for (const e of this.enemies.slice()) this.killEnemy(e);

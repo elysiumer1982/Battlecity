@@ -68,7 +68,7 @@ export function handle(ev) {
     case "explode":
       if (ev.kind === "player") {
         fire(PATTERNS.death);
-      } else {
+      } else if (ev.kind !== "ally") {
         // A grenade can kill several enemies in one frame: one buzz, not five.
         const now = performance.now();
         if (now - lastKill < 60) return;
