@@ -136,10 +136,10 @@ Whenever a feature changes what is deployed, update the pipeline and this docume
   moving new data; document the order of tables there (users first).
 - **New API config keys / environment**: extend `Build-ConfigPhp` in
   `scripts/install-hosting.ps1` and document the new key in `deploy.env.example`. Current blocks:
-  `db`, `token_days`, `cors_origins`, `map_ai` (url/key/model/timeout/attempts for GLM survival
-  maps), `mcp` (bearer token for `/api/mcp.php`). `MAP_AI_*` and `MCP_TOKEN` are already generated
-  by the installer; if a new feature needs another secret, add it to `deploy.env.example` and this
-  list at the same time.
+  `db`, `token_days`, `cors_origins`, `map_ai` (`providers` list built from `GEMINI_API_KEY`,
+  `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `CEREBRAS_API_KEY` and optional `MAP_AI_URL/KEY/MODEL`),
+  `mcp` (bearer token from `MCP_TOKEN` for `/api/mcp.php`). If a new feature needs another secret,
+  add it to `deploy.env.example` and this list at the same time.
 - **New CORS origins / client origins**: update the default origin list and `deploy.env.example`.
 - **New client-side endpoints or host path assumptions**: keep the web client using relative
   `api/` and `web/config.js = ""`; if an absolute base is required, document it for the

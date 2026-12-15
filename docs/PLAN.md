@@ -217,6 +217,22 @@ Validation
 - config/deploy: `map_ai` and `mcp` blocks in `api/config.example.php`, `MAP_AI_*` / `MCP_TOKEN`
   in `deploy.env.example` and generated `config.php`; docs updated in `docs/API.md`, `docs/MAPS.md`
 
+## M15 — free multi-provider map generation
+
+- `map_ai.providers` ordered provider list in `api/config.php` (Gemini, OpenRouter free GLM, Groq,
+  Cerebras, optional custom legacy entry) with per-provider url/key/model/timeout/attempts/
+  max_tokens/temperature/disable_thinking/body/headers; entries with empty keys are skipped
+- transport/HTTP errors (429 quota, 401, timeout, DNS) skip straight to the next provider; invalid
+  map output retries the same provider with validator feedback; all failures fall back to the
+  procedural generator; response meta now reports `provider`, `model`, `providers_tried`, `errors`
+- legacy single-provider `map_ai.{url,key,model}` configs remain supported
+- `scripts/install-hosting.ps1` generates the provider list from `GEMINI_API_KEY`,
+  `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `CEREBRAS_API_KEY` (with `*_MODEL` overrides) and optional
+  `MAP_AI_*`; `api/config.example.php`, `deploy.env.example`, `docs/MAPS.md`, `docs/API.md`,
+  `docs/HOSTING.md` updated
+- verified: local Go provider still works via providers list (`provider=opencode-go`), MCP
+  create returns provider, and a dead first provider is skipped to the next configured provider
+
 ## Current status
 
 - M1: done. Web client with 3 stages, 3 enemy types, 5 power-ups, lives and touch controls.
@@ -286,3 +302,6 @@ Validation
   validated survival maps (`POST /api/maps/survival`), map MCP server (`api/mcp.php`), survival
   scoring (`mode` column + validation) and offline fallback; verified with PHP/Node tests, live
   GLM generation, MCP calls and a frame-pump menu/survival browser harness. Shipped in `v0.7.0`.
+- M15: in progress. Multi-provider free map generation (Gemini -> OpenRouter GLM -> Groq ->
+  Cerebras -> optional custom) with failover and provider meta; Gemini key pending from the user
+  for live verification and host rollout.

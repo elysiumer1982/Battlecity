@@ -28,7 +28,7 @@ Tokens are random 32 bytes, stored as SHA-256 hashes in `bc_tokens`, and expire 
 | GET | `/me` | yes | - | `200 {"user":{"id":1,"username":"..."}}` |
 | POST | `/scores` | yes | `{"score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign"}` | `201 {"id":1,"rank":1,"username":"..."}` |
 | GET | `/scores` | no | `?limit=10` (1-50) | `200 {"scores":[{"username":"...","score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign","created_at":"..."}]}` |
-| POST | `/maps/survival` | no | `{"theme":"...","difficulty":1}` (both optional) | `200 {"ok":true,"rows":["...13 rows..."],"meta":{"source":"ai|fallback","model":"...","theme":"...","seed":123,"attempts":1,"stats":{...}}}` |
+| POST | `/maps/survival` | no | `{"theme":"...","difficulty":1}` (both optional) | `200 {"ok":true,"rows":["...13 rows..."],"meta":{"source":"ai|fallback","provider":"gemini","model":"...","theme":"...","seed":123,"attempts":1,"stats":{...}}}` |
 
 ## Validation
 
