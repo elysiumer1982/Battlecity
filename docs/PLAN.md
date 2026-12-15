@@ -99,6 +99,17 @@ Validation
 - AI co-op partner recoloured from green to blue so it no longer looks like the green Armor enemy
 - game over / victory and EXIT clear pending game events before the next run starts
 
+## M7 — reachable enemy spawns
+
+- level 2: steel walls enclosed the left and right enemy spawns at (0,0) and (0,12); the corner
+  passages were opened (`..S.B...B.S..` / `S..BB.B.BB..S`) so all three spawns reach the field
+- level 3: every spawn sat in a small pocket boxed by bricks (corners) or brick + steel (middle);
+  opened the side passages and the centre channel under the middle spawn
+  (`...BBB.BBB...`, `..TTT...TTT..`)
+- `scripts/check-levels.mjs` floods from every enemy spawn: it fails if a spawn cannot reach every
+  playable tile (treating bricks as destructible) or has fewer than 30 open tiles before shooting.
+  The Android workflow runs it before building the APK.
+
 ## Current status
 
 - M1: done. Web client with 3 stages, 3 enemy types, 5 power-ups, lives and touch controls.
@@ -140,3 +151,6 @@ Validation
   start menu, both Help pages and a co-op run with sound (recorded before the ally became blue).
 - M6: done. Menu is the hub (sign-in + leaderboard), play screen is clean (EXIT + touch controls
   only), OPTIONS holds sound/vibration toggles, ally is blue, and web assets are cache-busted.
+- M7: done. Level 2 corner spawns and all three level 3 spawn pockets were opened; every enemy
+  spawn now reaches the whole playable field with 66-118 open tiles. `scripts/check-levels.mjs`
+  guards this in CI; shipped in `v0.6.1`.
