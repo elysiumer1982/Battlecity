@@ -31,6 +31,17 @@ export function isMuted() {
   return muted;
 }
 
+// Optional audio tap for screen recording: mirrors the master output into a MediaStream.
+let tap = null;
+export function captureStream() {
+  if (!ctx) return null;
+  if (!tap) {
+    tap = ctx.createMediaStreamDestination();
+    master.connect(tap);
+  }
+  return tap.stream;
+}
+
 function makeNoise(c, seconds) {
   const buf = c.createBuffer(1, c.sampleRate * seconds, c.sampleRate);
   const data = buf.getChannelData(0);

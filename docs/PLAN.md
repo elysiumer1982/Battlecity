@@ -82,7 +82,9 @@ device and the touch controls respond. The build stays debug-signed until signin
   `BattleCity-v0.3.0-debug.apk` built with `API_BASE_URL` pointing at the live host API
   (verified inside the APK's `assets/public/config.js`); `v0.2.0` remains as the offline build.
   Release signing not set up (debug signature only). Device playtest passed: installs and runs on
-  Android, touch controls work.
+  Android, touch controls work. Haptics use the Vibration API: short buzz for an enemy kill,
+  two pulses when the player loses a life, long rumble for the eagle; CI adds the `VIBRATE`
+  permission to the generated manifest, and the effect can be toggled with the button or `V`.
 - Local deploy: done. `scripts/deploy-local.ps1` serves `web/` and `/api/` at
   `http://localhost:8090/` (stop with `-Stop`).
 - M4 (host deploy): done. Live at `https://co542363.tw1.ru/battlecity/` with the API at

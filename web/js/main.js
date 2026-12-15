@@ -2,6 +2,7 @@ import { Game } from "./game.js";
 import { render, W, H } from "./render.js";
 import { Effects } from "./fx.js";
 import * as audio from "./audio.js";
+import * as haptics from "./haptics.js";
 import { initAccount, checkRun } from "./account.js";
 
 const canvas = document.getElementById("screen");
@@ -40,7 +41,13 @@ function restart() {
   if (isOver()) {
     game.reset();
     paused = false;
+    haptics.stop();
   }
+}
+
+function setPaused(next) {
+  paused = next;
+  if (paused) haptics.stop();
 }
 
 // Browsers only allow audio after a user gesture, so the first input starts the AudioContext.
@@ -59,9 +66,11 @@ window.addEventListener("keydown", (e) => {
     fire = true;
     e.preventDefault();
   } else if (e.code === "KeyP" || e.code === "Escape") {
-    if (!isOver()) paused = !paused;
+    if (!isOver()) setPaused(!paused);
   } else if (e.code === "KeyM") {
     audio.toggleMute();
+  } else if (e.code === "KeyV") {
+    syncHapticsButton(haptics.toggle());
   } else if (e.code === "Enter") {
     restart();
   }
@@ -76,6 +85,15 @@ window.addEventListener("keyup", (e) => {
 window.addEventListener("blur", () => {
   held.length = 0;
   fire = false;
+  haptics.stop();
+});
+
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    held.length = 0;
+    fire = false;
+    haptics.stop();
+  }
 });
 
 canvas.addEventListener("pointerdown", restart);
@@ -105,6 +123,30 @@ for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
   fireBtn.addEventListener(type, () => { fire = false; });
 }
 
+// Vibration toggle: shown when the device supports it (Android WebView in the APK).
+const hapticsBtn = document.getElementById("haptics");
+function syncHapticsButton(on) {
+  if (!hapticsBtn) return;
+  hapticsBtn.textContent = on ? "Vibration: on" : "Vibration: off";
+  hapticsBtn.setAttribute("aria-pressed", on ? "true" : "false");
+  hapticsBtn.classList.toggle("off", !on);
+}
+if (hapticsBtn && haptics.supported()) {
+  hapticsBtn.hidden = false;
+  syncHapticsButton(haptics.isEnabled());
+  hapticsBtn.addEventListener("click", () => {
+    const on = haptics.toggle();
+    syncHapticsButton(on);
+    if (on) haptics.handle({ type: "explode", kind: "enemy" }); // confirm it works
+  });
+}
+
+// A long press on the canvas or the D-pad should not select text or open a context
+// menu: that is what makes Android buzz on its own.
+for (const el of [canvas, touch]) {
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+
 initAccount();
 
 let last = performance.now();
@@ -116,6 +158,7 @@ function frame(now) {
   for (const ev of game.drainEvents()) {
     audio.handle(ev);
     fx.handle(ev);
+    haptics.handle(ev);
   }
   fx.update(paused ? 0 : dt);
   audio.setEngine(game.state === "play" && game.playerMoving && !paused);
