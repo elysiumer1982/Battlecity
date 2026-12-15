@@ -165,6 +165,21 @@ Validation
 - respects the sound setting (muted skips and stops it), pauses/resumes with `PAUSE`/`HELP`
   overlays, and stops/resets when leaving to the menu
 
+## M13 — one-command hosting installer
+
+- `scripts/install-hosting.ps1` + `scripts/install-hosting.cmd` + `deploy.env.example`:
+  reads FTP/public URL/DB settings from `deploy.env` and installs web + API + schema on a fresh host
+- uploads files atomically over FTP (`.new` then rename), generates `api/config.php` on the server
+  with DB credentials and CORS origins (site origin, `https://localhost`, `capacitor://localhost`,
+  `http://localhost:8090`, plus `CORS_ORIGINS`), applies `001_init.sql` via a temporary
+  token-protected script, verifies SHA-256 of public files and `/api/health`, runs the 19-check
+  smoke test and deletes its `smoke_*` users, then removes the temporary installer in `finally`
+- optional `-UpdateApiBaseUrl` / `-ReleaseTag vX.Y.Z` update the GitHub variable and create the
+  release tag for an APK pointing at the new API; `-DryRun` validates config and prints the plan
+- verified: DryRun plan (19 files + config + installer), `php -l` on generated config/installer,
+  installer `install` and `cleanup` actions against local MariaDB (tables created, smoke users
+  deleted)
+
 ## Current status
 
 - M1: done. Web client with 3 stages, 3 enemy types, 5 power-ups, lives and touch controls.
@@ -225,3 +240,7 @@ Validation
   every stage, pauses with Pause/Help and stops in the menu; verified playback hook, mute skip and
   HTTP 200 (audio/mpeg). Shipped in `v0.6.5`; `v0.6.6` ships the same track with all metadata tags
   stripped (66 439 bytes, MPEG frames start at byte 0, no ID3v1/v2, 5.18 s duration kept).
+- M13: done. One-command hosting installer (`scripts/install-hosting.ps1` / `.cmd`,
+  `deploy.env.example`) with FTP atomic upload, server-side `config.php` generation, schema
+  migration, hash/health verification, smoke test + smoke-user cleanup, optional GitHub
+  `API_BASE_URL` update and release tag.
