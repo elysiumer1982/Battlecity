@@ -17,6 +17,10 @@ const menu = new Menu();
 const fx = new Effects();
 window.battleCity = game;
 
+const touch = document.getElementById("touch");
+const exitBtn = document.getElementById("exit");
+const coarse = window.matchMedia("(pointer: coarse)").matches;
+
 let paused = false;
 let fire = false;
 const held = [];
@@ -39,21 +43,44 @@ function isOver() {
   return game.state === "gameover" || game.state === "victory";
 }
 
+// Keeps the page chrome in step with the canvas screen: on the menu the D-pad and
+// EXIT are hidden and account/leaderboard are shown; in a game the controls and
+// EXIT appear and the account/leaderboard/keys are hidden by CSS.
+function syncChrome() {
+  document.body.classList.toggle("in-menu", menu.active);
+  document.body.classList.toggle("in-game", !menu.active);
+  touch.hidden = !coarse || menu.active;
+  if (exitBtn) exitBtn.hidden = menu.active;
+}
+
+function startGame(mode) {
+  menu.active = false;
+  paused = false;
+  held.length = 0;
+  fire = false;
+  game.drainEvents();
+  game.start(mode);
+  syncChrome();
+}
+
+function showMenu() {
+  menu.showMain();
+  paused = false;
+  held.length = 0;
+  fire = false;
+  haptics.stop();
+  audio.setEngine(false);
+  game.drainEvents();
+  syncChrome();
+}
+
 function restart() {
   if (menu.active) {
     const mode = menu.confirm();
-    if (mode) {
-      menu.active = false;
-      game.start(mode);
-    }
+    if (mode) startGame(mode);
     return;
   }
-  if (isOver()) {
-    menu.active = true;
-    menu.screen = "main";
-    paused = false;
-    haptics.stop();
-  }
+  if (isOver()) showMenu();
 }
 
 function setPaused(next) {
@@ -89,15 +116,14 @@ window.addEventListener("keydown", (e) => {
       }
     } else if (e.code === "Enter" || e.code === "Space" || e.code === "KeyJ") {
       const mode = menu.confirm();
-      if (mode) {
-        menu.active = false;
-        game.start(mode);
-      }
+      if (mode) startGame(mode);
       e.preventDefault();
     } else if (e.code === "Escape") {
-      if (menu.back()) {
-        e.preventDefault();
-      }
+      if (menu.back()) e.preventDefault();
+    } else if (e.code === "KeyM") {
+      audio.toggleMute();
+    } else if (e.code === "KeyV") {
+      haptics.toggle();
     }
     return;
   }
@@ -113,7 +139,7 @@ window.addEventListener("keydown", (e) => {
   } else if (e.code === "KeyM") {
     audio.toggleMute();
   } else if (e.code === "KeyV") {
-    syncHapticsButton(haptics.toggle());
+    haptics.toggle();
   } else if (e.code === "Enter") {
     restart();
   }
@@ -147,28 +173,24 @@ canvas.addEventListener("pointerdown", (e) => {
     const x = (e.clientX - rect.left) * scaleX;
     const y = (e.clientY - rect.top) * scaleY;
     const mode = menu.tap(x, y);
-    if (mode) {
-      menu.active = false;
-      game.start(mode);
-    }
+    if (mode) startGame(mode);
     return;
   }
   restart();
 });
 
-const touch = document.getElementById("touch");
-if (window.matchMedia("(pointer: coarse)").matches) touch.hidden = false;
+if (exitBtn) {
+  exitBtn.addEventListener("click", () => {
+    if (!menu.active) showMenu();
+  });
+}
 
 for (const btn of document.querySelectorAll("[data-dir]")) {
   const dir = Number(btn.dataset.dir);
   btn.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     btn.setPointerCapture(e.pointerId);
-    if (menu.active) {
-      if (dir === 0 || dir === 3) menu.move(-1);
-      else menu.move(1);
-      return;
-    }
+    if (menu.active) return;
     press(dir);
   });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
@@ -180,36 +202,11 @@ const fireBtn = document.querySelector("[data-fire]");
 fireBtn.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   fireBtn.setPointerCapture(e.pointerId);
-  if (menu.active) {
-    const mode = menu.confirm();
-    if (mode) {
-      menu.active = false;
-      game.start(mode);
-    }
-    return;
-  }
+  if (menu.active) return;
   fire = true;
 });
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
   fireBtn.addEventListener(type, () => { fire = false; });
-}
-
-// Vibration toggle: shown when the device supports it (Android WebView in the APK).
-const hapticsBtn = document.getElementById("haptics");
-function syncHapticsButton(on) {
-  if (!hapticsBtn) return;
-  hapticsBtn.textContent = on ? "Vibration: on" : "Vibration: off";
-  hapticsBtn.setAttribute("aria-pressed", on ? "true" : "false");
-  hapticsBtn.classList.toggle("off", !on);
-}
-if (hapticsBtn && haptics.supported()) {
-  hapticsBtn.hidden = false;
-  syncHapticsButton(haptics.isEnabled());
-  hapticsBtn.addEventListener("click", () => {
-    const on = haptics.toggle();
-    syncHapticsButton(on);
-    if (on) haptics.handle({ type: "explode", kind: "enemy" }); // confirm it works
-  });
 }
 
 // A long press on the canvas or the D-pad should not select text or open a context
@@ -219,6 +216,7 @@ for (const el of [canvas, touch]) {
 }
 
 initAccount();
+syncChrome();
 
 let last = performance.now();
 function frame(now) {

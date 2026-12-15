@@ -1,0 +1,7 @@
+# Serve the app shell and its modules fresh: browsers revalidate instead of
+# keeping a stale bundle that would hide new screens such as the start menu.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css)$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
+</IfModule>

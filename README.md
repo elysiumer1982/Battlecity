@@ -10,12 +10,12 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.5.0`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.5.0.apk>
+- Direct APK (`v0.6.0`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.6.0.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). From `v0.5.0` on the APK is
 signed with a stable release key, so newer versions install straight over older ones. Builds up to
 `v0.4.0` were debug-signed with a fresh key per CI run, so **uninstall the old app once** before
-installing `v0.5.0`; after that updates keep your setup.
+installing `v0.5.0` or newer; after that updates keep your setup.
 
 - **Web**: plain JavaScript (ES modules) + Canvas 2D, no build step. Served as static files.
 - **Backend**: PHP 8.2 + MySQL 8.4 JSON API (accounts, scores, saves).
@@ -25,16 +25,20 @@ installing `v0.5.0`; after that updates keep your setup.
 ## Modes and controls
 
 - **1 PLAYER**: the classic solo run; 3 lives.
-- **2 PLAYERS (AI CO-OP)**: a second green tank driven by the AI fights alongside you, chases and
+- **2 PLAYERS (AI CO-OP)**: a second, blue tank driven by the AI fights alongside you, chases and
   shoots the nearest enemy, guards the eagle when the field is clear and respawns on its own
   (both tanks have 3 lives, shown in the HUD; the score is shared).
 - **HELP**: describes every power-up (Star, Helmet, Clock, Grenade, Shovel) and every enemy tank
   type (Basic, Fast, Armor) with icons and stats.
+- **OPTIONS**: sound on/off and vibration on/off (the vibration row shows `N/A` when the browser
+  has no Vibration API). Both choices persist in `localStorage`.
 
 Menu: `Up/Down` select, `Enter/Space` confirm, tap or click an item; in Help `Left/Right` flips
-pages and `Enter/Esc` goes back. In game: arrows / WASD move, `Space` fire, `P` pause, `M` mute,
-`V` vibration, `Enter` restart (returns to the menu), plus the on-screen D-pad and FIRE button on
-touch devices.
+pages and `Enter/Esc` goes back; in Options `Enter` toggles the row. The menu is the hub: the
+sign-in form and the leaderboard are shown there. In a game they are hidden, the on-screen D-pad
+and FIRE appear on touch devices, and an **EXIT** button sits right above the map to return to the
+menu. In game: arrows / WASD move, `Space` fire, `P` pause, `M` mute, `V` vibration,
+`Enter` restart (returns to the menu).
 
 Planning docs: [`docs/STACK_ANALYSIS.md`](docs/STACK_ANALYSIS.md), [`docs/PLAN.md`](docs/PLAN.md), [`docs/API.md`](docs/API.md).
 
@@ -100,8 +104,8 @@ two-pulse pattern when the player loses a life, and a longer rumble when the eag
 workflow adds `android.permission.VIBRATE` to the generated manifest, because WebView ignores the
 Vibration API without it.
 
-Toggle the feedback with the **Vibration** button under the field or the `V` key; the choice is
-stored in `localStorage`. Browsers without the Vibration API hide the button.
+Toggle the feedback in **OPTIONS → VIBRATION** in the start menu or with the `V` key; the choice is
+stored in `localStorage`. Browsers without the Vibration API show `N/A` there and ignore it.
 
 ## Layout
 
