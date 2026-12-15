@@ -16,6 +16,63 @@ function loadMuted() {
   }
 }
 
+// Stage-start jingle from the bundled MP3 (web/audio/stage-start.mp3), played once
+// when each level begins. Kept outside the WebAudio graph so it also works before
+// the first synthesized sound is unlocked.
+let stageTrack = null;
+let stageWasPlaying = false;
+
+function stageAudio() {
+  if (!stageTrack) {
+    stageTrack = new Audio("audio/stage-start.mp3");
+    stageTrack.preload = "auto";
+  }
+  return stageTrack;
+}
+
+function playStageTrack() {
+  if (muted) return;
+  try {
+    const track = stageAudio();
+    track.currentTime = 0;
+    stageWasPlaying = false;
+    const p = track.play();
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  } catch {
+    // A blocked autoplay is not fatal: the level still starts silently.
+  }
+}
+
+export function pauseStageTrack() {
+  if (!stageTrack) return;
+  if (!stageTrack.paused && !stageTrack.ended) {
+    stageWasPlaying = true;
+    stageTrack.pause();
+  }
+}
+
+export function resumeStageTrack() {
+  if (!stageWasPlaying || muted || !stageTrack) return;
+  stageWasPlaying = false;
+  try {
+    const p = stageTrack.play();
+    if (p && typeof p.catch === "function") p.catch(() => {});
+  } catch {
+    // ignore
+  }
+}
+
+export function stopStageTrack() {
+  stageWasPlaying = false;
+  if (!stageTrack) return;
+  try {
+    stageTrack.pause();
+    stageTrack.currentTime = 0;
+  } catch {
+    // ignore
+  }
+}
+
 export function unlock() {
   if (!ctx) {
     const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -42,6 +99,7 @@ export function setMuted(on) {
     // Private mode: keep the setting for this session only.
   }
   if (master) master.gain.setTargetAtTime(muted ? 0 : 0.6, ctx.currentTime, 0.02);
+  if (muted) stopStageTrack();
   return muted;
 }
 
@@ -155,7 +213,7 @@ export function handle(ev) {
       [330, 330, 440].forEach((f, i) => tone({ freq: f, dur: 0.1, gain: 0.06, wave: "sawtooth", delay: i * 0.1 }));
       break;
     case "stagestart":
-      [330, 440, 550, 660].forEach((f, i) => tone({ freq: f, dur: 0.14, gain: 0.07, delay: i * 0.13 }));
+      playStageTrack();
       break;
     default:
       break;
