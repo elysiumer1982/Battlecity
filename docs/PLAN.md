@@ -107,6 +107,11 @@ Validation
   Android, touch controls work. Haptics use the Vibration API: short buzz for an enemy kill,
   two pulses when the player loses a life, long rumble for the eagle; CI adds the `VIBRATE`
   permission to the generated manifest, and the effect can be toggled with the button or `V`.
+  Release signing was added after `v0.4.0`: the workflow builds `assembleRelease` signed with the
+  keystore kept in the repository secrets and verifies it with `apksigner`; `v0.5.0` is the first
+  release-signed APK and all later builds share its key, so they install in place. Earlier debug
+  APKs (`v0.1.0`-`v0.4.0`) used a fresh key each run and need a one-time uninstall. The keystore
+  backup lives outside the repository at `D:\work\AILearning\Battlecity-release-key`.
 - Local deploy: done. `scripts/deploy-local.ps1` serves `web/` and `/api/` at
   `http://localhost:8090/` (stop with `-Stop`).
 - M4 (host deploy): done. Live at `https://co542363.tw1.ru/battlecity/` with the API at
