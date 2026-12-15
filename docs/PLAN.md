@@ -130,6 +130,15 @@ Validation
 - CI: Gradle dependency cache, repository retry/backoff flags and Google's Maven Central mirror
   (`maven-central.storage-download.googleapis.com`) to ride out Maven Central 429s
 
+## M10 — tank launcher icon
+
+- Android launcher icon replaced: the yellow player tank on a dark `#0B0F14` background, rendered
+  from the game's own `tankSprite("player")` pixel art at integer scales
+- `android-res/` carries `ic_launcher.png` and `ic_launcher_round.png` for mdpi/hdpi/xhdpi/
+  xxhdpi/xxxhdpi, transparent `ic_launcher_foreground.png` layers for the adaptive icon (108-432
+  px), the `mipmap-anydpi-v26` adaptive-icon XMLs and the background colour
+- CI copies `android-res/.` over the freshly generated Capacitor `res/` folder before building
+
 ## Current status
 
 - M1: done. Web client with 3 stages, 3 enemy types, 5 power-ups, lives and touch controls.
@@ -180,3 +189,6 @@ Validation
 - M9: done. Opposing shells cancel on contact (swept boxes, spark + ping), same-team shells pass
   through; verified head-on, perpendicular, fast-bullet, ally-vs-enemy and same-team cases in
   Node. Shipped in `v0.6.1`.
+- M10: done. Tank launcher icon (adaptive + legacy + round, all five densities) replaces the
+  default Capacitor icon; `android-res/` is copied over the generated resources in CI. Shipped in
+  `v0.6.2`.
