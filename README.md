@@ -98,10 +98,16 @@ database and user, Apache with `.htaccess`/`mod_rewrite` (or Nginx equivalents) 
    - add `-DryRun` to validate the config and print the upload plan without touching the host.
 
 The pipeline then, in order: uploads `web/*` and `api/*` over FTP atomically (`.new` → rename),
-generates `api/config.php` on the server from the env values, applies `db/migrations/001_init.sql`
+generates `api/config.php` on the server from the env values, applies every `db/migrations/*.sql`
 through a temporary token-protected one-shot script (removed afterwards even on failure), verifies
 the SHA-256 of every public file, checks `/api/health`, runs the 19-check API smoke test and
 deletes the smoke-test users so the leaderboard starts empty.
+
+Existing users, scores and active sessions are moved with a second command
+(`scripts\migrate-users.ps1`, configured by `migrate.env` from `migrate.env.example`; supports
+`-DryRun` and `-SkipTokens`). It exports from the old host via a temporary token-protected script,
+keeps a private backup in `.local\migration-backup-<timestamp>.json`, imports on the new host in a
+transaction and deletes both temporary scripts afterwards. Re-running is safe.
 
 Optional post-install hooks (need `GITHUB_TOKEN` in `deploy.env`):
 - `-UpdateApiBaseUrl` sets the repository variable `API_BASE_URL` to the new
@@ -109,9 +115,8 @@ Optional post-install hooks (need `GITHUB_TOKEN` in `deploy.env`):
 - `-ReleaseTag v0.7.0` also creates that git tag on the current `main` commit, so GitHub Actions
   publishes a release-signed APK that points at the new API (push `main` first).
 
-Moving existing users/scores from the old host is a separate data step: dump `bc_users` and
-`bc_scores` from the old database and import them into the new one (the installer itself creates
-an empty database).
+The full pipeline description, verification checklist and the maintenance rule for future
+features live in [`docs/HOSTING.md`](docs/HOSTING.md).
 
 ## API
 
