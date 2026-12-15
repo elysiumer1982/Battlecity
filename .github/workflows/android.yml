@@ -60,6 +60,11 @@ jobs:
           fi
           grep -n 'android.permission.VIBRATE' "$MANIFEST"
 
+      - name: Use tank launcher icon
+        run: |
+          cp -r android-res/. android/app/src/main/res/
+          find android/app/src/main/res -name 'ic_launcher*.png' | sort
+
       - name: Check release signing secrets
         id: signing
         env:
