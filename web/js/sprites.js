@@ -38,7 +38,7 @@ const EAGLE_HALF = [
 
 const TANK_PALETTE = {
   player: { k: "#15110a", u: "#5a4708", B: "#f2c94c", b: "#b8900f", c: "#ffe066", d: "#a8790a", h: "#fffbe6", g: "#3d3d3d", m: "#6b6b6b", T: "#6d5a12", t: "#b8900f" },
-  ally: { k: "#08130a", u: "#123f1c", B: "#4caf50", b: "#2e7d32", c: "#a5d6a7", d: "#1b5e20", h: "#e8f5e9", g: "#2b3b2f", m: "#4b5f50", T: "#1f4a28", t: "#3c7a45" },
+  ally: { k: "#06131c", u: "#0d3b4a", B: "#29b6f6", b: "#0277bd", c: "#b3e5fc", d: "#01579b", h: "#e1f5fe", g: "#1b3a4a", m: "#3d6577", T: "#0e4b63", t: "#1d7fa6" },
   basic: { k: "#111111", u: "#333333", B: "#a3a3a3", b: "#6e6e6e", c: "#d8d8d8", d: "#555555", h: "#ffffff", g: "#444444", m: "#6b6b6b", T: "#4a4a4a", t: "#7a7a7a" },
   fast: { k: "#111111", u: "#3a3f44", B: "#e4e9ee", b: "#98a3ad", c: "#ffffff", d: "#6b747c", h: "#ffffff", g: "#3f4a52", m: "#6b747c", T: "#5a646c", t: "#8f99a2" },
   armor: { k: "#0f1a0a", u: "#23301a", B: "#6f9a3c", b: "#3f5e22", c: "#a8d46a", d: "#2f4718", h: "#d9f0b0", g: "#2c3d19", m: "#44602f", T: "#35491f", t: "#557a2a" },

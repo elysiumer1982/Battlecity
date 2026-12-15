@@ -5,7 +5,16 @@ let master = null;
 let noise = null;
 let engineGain = null;
 let engineOn = false;
-let muted = false;
+const MUTE_KEY = "battlecity.muted";
+let muted = loadMuted();
+
+function loadMuted() {
+  try {
+    return localStorage.getItem(MUTE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 export function unlock() {
   if (!ctx) {
@@ -13,7 +22,7 @@ export function unlock() {
     if (!Ctx) return;
     ctx = new Ctx();
     master = ctx.createGain();
-    master.gain.value = 0.6;
+    master.gain.value = muted ? 0 : 0.6;
     master.connect(ctx.destination);
     noise = makeNoise(ctx, 2);
     startEngine();
@@ -22,7 +31,16 @@ export function unlock() {
 }
 
 export function toggleMute() {
-  muted = !muted;
+  return setMuted(!muted);
+}
+
+export function setMuted(on) {
+  muted = Boolean(on);
+  try {
+    localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
+  } catch {
+    // Private mode: keep the setting for this session only.
+  }
   if (master) master.gain.setTargetAtTime(muted ? 0 : 0.6, ctx.currentTime, 0.02);
   return muted;
 }

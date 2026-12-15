@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BattleCity</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=0.6.0">
 </head>
-<body>
+<body class="in-menu">
   <main>
+    <button id="exit" type="button" hidden>&#9664; EXIT</button>
     <canvas id="screen" width="256" height="240" aria-label="BattleCity game"></canvas>
     <div id="touch" hidden>
       <div class="dpad">
@@ -18,7 +19,6 @@
       </div>
       <button class="fire" data-fire aria-label="Fire">FIRE</button>
     </div>
-    <button id="haptics" type="button" aria-pressed="true" hidden>Vibration: on</button>
     <p class="keys">Arrows / WASD move &middot; Space fire &middot; P pause &middot; M mute &middot; V vibration &middot; Enter restart</p>
     <section id="account">
       <form id="auth-form" autocomplete="on">
@@ -39,6 +39,6 @@
     </section>
   </main>
   <script src="config.js"></script>
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=0.6.0"></script>
 </body>
 </html>

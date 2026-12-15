@@ -71,7 +71,7 @@ device and the touch controls respond. The build stays debug-signed until signin
   `LEFT/RIGHT` switches pages, `ENTER/ESC` returns to the menu
 - menu works with `UP/DOWN` + `ENTER/Space`, the on-screen D-pad + FIRE, and tapping/clicking
   an item; the touch controls stay usable inside the menu
-- `2 PLAYERS (AI CO-OP)`: the player (yellow) is joined by an AI ally (green) that spawns on the
+- `2 PLAYERS (AI CO-OP)`: the player (yellow) is joined by an AI ally (blue) that spawns on the
   other side of the eagle, chases and shoots the nearest enemy, sidesteps walls, guards the eagle
   when the field is clear and respawns on its own with a 2 s shield; both tanks have 3 lives shown
   in the HUD, share the score and can pick up power-ups (Star/Helmet apply to the picker)
@@ -85,6 +85,19 @@ Validation
   the game, next stage keeps the ally and the remaining lives, power-up upgrades the tank that
   picked it up
 - HUD shows both life counters in co-op and only the player counter in solo
+
+## M6 — menu hub, options and play-screen chrome
+
+- Android/mobile menu: the on-screen D-pad and FIRE buttons are hidden while the menu is open;
+  they appear only in a game
+- play screen: sign-in/registration, leaderboard, key hints and the vibration button are hidden;
+  an EXIT button sits right above the map and returns to the menu
+- menu OPTIONS screen: SOUND on/off and VIBRATION on/off (N/A where unsupported); both settings
+  persist in `localStorage`; `M` and `V` still toggle them
+- web cache busting: `index.html` loads `style.css?v=` and `main.js?v=` with the release version so
+  a stale cached bundle cannot hide the new menu
+- AI co-op partner recoloured from green to blue so it no longer looks like the green Armor enemy
+- game over / victory and EXIT clear pending game events before the next run starts
 
 ## Current status
 
@@ -124,4 +137,6 @@ Validation
   with the haptics. Validation: canvas snapshots of the menu and both help pages, solo/co-op logic
   runs (respawn, stage carry-over, power-ups, game over), no console errors.
 - Gameplay clip: `docs/media/battlecity-gameplay.mp4` (18.4 s, 768x720 H.264/AAC, 2.1 MB) shows the
-  start menu, both Help pages and a co-op run with sound.
+  start menu, both Help pages and a co-op run with sound (recorded before the ally became blue).
+- M6: done. Menu is the hub (sign-in + leaderboard), play screen is clean (EXIT + touch controls
+  only), OPTIONS holds sound/vibration toggles, ally is blue, and web assets are cache-busted.
