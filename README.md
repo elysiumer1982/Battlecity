@@ -10,7 +10,7 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.6.2`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.6.2.apk>
+- Direct APK (`v0.6.3`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.6.3.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). From `v0.5.0` on the APK is
 signed with a stable release key, so newer versions install straight over older ones. Builds up to
@@ -40,7 +40,8 @@ beat longer on ice tiles. Shells from opposing sides cancel each other out when 
 flight (player/ally shells vs enemy shells); same-side shells pass through each other.
 
 Menu: `Up/Down` select, `Enter/Space` confirm, tap or click an item; in Help `Left/Right` flips
-pages and `Enter/Esc` goes back; in Options `Enter` toggles the row. The menu is the hub: the
+pages, `Enter/Esc` or the on-screen **BACK** button returns to the menu; in Options `Enter` toggles
+the row. The menu is the hub: the
 sign-in form and the leaderboard are shown there. In a game they are hidden, the on-screen D-pad
 and FIRE appear on touch devices, and an **EXIT** button sits right above the map to return to the
 menu. In game: arrows / WASD move, `Space` fire, `P` pause, `M` mute, `V` vibration,

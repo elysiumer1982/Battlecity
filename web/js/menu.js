@@ -154,7 +154,7 @@ export class Menu {
       ctx.textAlign = "left";
       if (this.helpPage === 0) {
         HELP.powerups.forEach((p, i) => {
-          const y = 112 + i * 20;
+          const y = 108 + i * 19;
           ctx.fillStyle = POWER_STYLE[p.kind][0];
           ctx.fillRect(24, y, 12, 12);
           ctx.fillStyle = "#102a43";
@@ -167,7 +167,7 @@ export class Menu {
         });
       } else {
         HELP.enemies.forEach((e, i) => {
-          const y = 116 + i * 26;
+          const y = 114 + i * 26;
           const sprite = tankSprite(e.kind, 1, 0, 0, e.kind === "armor" ? 4 : 1);
           ctx.drawImage(sprite, 24, y - 2);
 
@@ -180,7 +180,17 @@ export class Menu {
       ctx.fillStyle = "#78909c";
       ctx.font = "8px monospace";
       ctx.textAlign = "center";
-      ctx.fillText("LEFT/RIGHT: PAGE  /  ENTER/ESC: BACK", 128, 214);
+      ctx.fillText("LEFT/RIGHT: PAGE", 128, 198);
+
+      // Visible back button for touch screens.
+      ctx.fillStyle = "#16232e";
+      ctx.fillRect(88, 208, 80, 20);
+      ctx.strokeStyle = "#2c3e50";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(88.5, 208.5, 79, 19);
+      ctx.fillStyle = "#f2c94c";
+      ctx.font = "bold 10px monospace";
+      ctx.fillText("BACK", 128, 212);
     }
   }
 
@@ -202,7 +212,7 @@ export class Menu {
         }
       }
     } else {
-      if (y >= 200) {
+      if (y >= 202) {
         return this.back();
       }
       this.move(1);
