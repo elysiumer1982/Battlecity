@@ -432,6 +432,8 @@ export class Game {
   updateBullets(dt) {
     for (const b of this.bullets) {
       if (b.dead) continue;
+      b.px = b.x;
+      b.py = b.y;
       const [dx, dy] = DIRS[b.dir];
       b.x += dx * b.speed * dt;
       b.y += dy * b.speed * dt;
@@ -449,7 +451,34 @@ export class Game {
         this.damageTank(target);
       }
     }
+    // Opposing shells that meet cancel each other out (swept boxes so fast bullets
+    // cannot pass through each other between frames).
+    for (let i = 0; i < this.bullets.length; i++) {
+      const a = this.bullets[i];
+      if (a.dead) continue;
+      for (let j = i + 1; j < this.bullets.length; j++) {
+        const b = this.bullets[j];
+        if (b.dead || a.owner.team === b.owner.team) continue;
+        if (!this.bulletsClash(a, b)) continue;
+        a.dead = true;
+        b.dead = true;
+        this.emit("hit", { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, material: "steel" });
+        break;
+      }
+    }
     this.bullets = this.bullets.filter((b) => !b.dead);
+  }
+
+  bulletsClash(a, b) {
+    const ax0 = Math.min(a.px ?? a.x, a.x);
+    const ax1 = Math.max(a.px ?? a.x, a.x) + BULLET;
+    const ay0 = Math.min(a.py ?? a.y, a.y);
+    const ay1 = Math.max(a.py ?? a.y, a.y) + BULLET;
+    const bx0 = Math.min(b.px ?? b.x, b.x);
+    const bx1 = Math.max(b.px ?? b.x, b.x) + BULLET;
+    const by0 = Math.min(b.py ?? b.y, b.y);
+    const by1 = Math.max(b.py ?? b.y, b.y) + BULLET;
+    return ax0 < bx1 && ax1 > bx0 && ay0 < by1 && ay1 > by0;
   }
 
   bulletTileHit(b) {
