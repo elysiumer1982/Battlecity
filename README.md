@@ -33,6 +33,11 @@ installing `v0.5.0` or newer; after that updates keep your setup.
 - **OPTIONS**: sound on/off and vibration on/off (the vibration row shows `N/A` when the browser
   has no Vibration API). Both choices persist in `localStorage`.
 
+Gameplay rules: brick walls break, steel needs the Star upgrade, water stops tanks, bushes hide
+tanks. On **ice** every tank — the player, the AI ally and the enemies — keeps gliding in its
+travel direction for a moment after the input stops or turns away, so stopping and turning take a
+beat longer on ice tiles.
+
 Menu: `Up/Down` select, `Enter/Space` confirm, tap or click an item; in Help `Left/Right` flips
 pages and `Enter/Esc` goes back; in Options `Enter` toggles the row. The menu is the hub: the
 sign-in form and the leaderboard are shown there. In a game they are hidden, the on-screen D-pad
