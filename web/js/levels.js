@@ -30,8 +30,8 @@ export const LEVELS = [
     "....BBEBB....",
   ],
   [
-    ".SS.B...B.SS.",
-    "SS.BB.B.BB.SS",
+    "..S.B...B.S..",
+    "S..BB.B.BB..S",
     "....TT.TT....",
     ".BB.WWW.WWW.B",
     ".BB.WWW.WWW.B",
@@ -46,10 +46,10 @@ export const LEVELS = [
   ],
   [
     "..SS.B.B.SS..",
-    ".B.BBB.BBB.B.",
+    "...BBB.BBB...",
     ".B.BWB.BWB.B.",
     "SS.B.W.W.B.SS",
-    "..TTT.S.TTT..",
+    "..TTT...TTT..",
     ".B.TTT.TTT.B.",
     "IIIIIIIIIIIII",
     ".B.B.B.B.B.B.",
