@@ -123,3 +123,5 @@ Validation
   and enemy tank types, and the AI co-op partner are merged; release `v0.4.0` bundles them together
   with the haptics. Validation: canvas snapshots of the menu and both help pages, solo/co-op logic
   runs (respawn, stage carry-over, power-ups, game over), no console errors.
+- Gameplay clip: `docs/media/battlecity-gameplay.mp4` (18.4 s, 768x720 H.264/AAC, 2.1 MB) shows the
+  start menu, both Help pages and a co-op run with sound.

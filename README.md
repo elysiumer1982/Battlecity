@@ -38,6 +38,9 @@ touch devices.
 
 Planning docs: [`docs/STACK_ANALYSIS.md`](docs/STACK_ANALYSIS.md), [`docs/PLAN.md`](docs/PLAN.md), [`docs/API.md`](docs/API.md).
 
+Gameplay clip (18 s, with sound — menu, help pages and AI co-op):
+[`docs/media/battlecity-gameplay.mp4`](docs/media/battlecity-gameplay.mp4).
+
 ## Run locally
 
 Requirements: PHP 8.2+ with `pdo_mysql`, MySQL/MariaDB, and the local server script.
