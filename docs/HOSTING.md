@@ -135,7 +135,11 @@ Whenever a feature changes what is deployed, update the pipeline and this docume
   (query) and `scripts/hosting/import-data.php` (mapping/insert, dedupe) so migration keeps
   moving new data; document the order of tables there (users first).
 - **New API config keys / environment**: extend `Build-ConfigPhp` in
-  `scripts/install-hosting.ps1` and document the new key in `deploy.env.example`.
+  `scripts/install-hosting.ps1` and document the new key in `deploy.env.example`. Current blocks:
+  `db`, `token_days`, `cors_origins`, `map_ai` (url/key/model/timeout/attempts for GLM survival
+  maps), `mcp` (bearer token for `/api/mcp.php`). `MAP_AI_*` and `MCP_TOKEN` are already generated
+  by the installer; if a new feature needs another secret, add it to `deploy.env.example` and this
+  list at the same time.
 - **New CORS origins / client origins**: update the default origin list and `deploy.env.example`.
 - **New client-side endpoints or host path assumptions**: keep the web client using relative
   `api/` and `web/config.js = ""`; if an absolute base is required, document it for the
@@ -153,6 +157,9 @@ Whenever a feature changes what is deployed, update the pipeline and this docume
 - `GET <PUBLIC_URL>/api/config.php`, `/api/src/Db.php`, `/api/migrate.php` → 403/404.
 - `scripts/api-smoke.ps1 -Base <PUBLIC_URL>/api/` passes, leaderboard has no `smoke_*` rows.
 - Sign up / sign in on the site, save a score, leaderboard updates.
+- `POST <PUBLIC_URL>/api/maps/survival` returns valid rows (`meta.source` = `ai` with a configured
+  `map_ai.key`, otherwise `fallback`); the MCP endpoint answers `initialize`/`tools/list` with the
+  configured `mcp.token` and rejects requests without it.
 - `audio/stage-start.mp3` plays on stage start; Help/Pause/EXIT work.
 - New APK (if released) contains `assets/public/config.js` with the new API URL and installs over
   the previous version.
