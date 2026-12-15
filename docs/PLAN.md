@@ -156,9 +156,10 @@ Validation
 
 ## M12 — stage-start music
 
-- the user-supplied `1 - Track 1.mp3` (5.18 s, album tag "Battle City") is bundled as
-  `web/audio/stage-start.mp3` and plays once at the start of every stage (stage 1 via the menu,
-  later stages on stage clear) instead of the synthesized stage-start jingle
+- the user-supplied `1 - Track 1.mp3` (5.18 s) is bundled as `web/audio/stage-start.mp3`; its ID3
+  tags (album "Battle City", artist, etc.) were stripped with ffmpeg (`-map_metadata -1
+  -id3v2_version 0 -write_id3v1 0`, stream copied, Xing header kept so the duration still reads
+  5.18 s) and it plays once at the start of every stage
 - the track is a plain `Audio` element with preload, so it works before WebAudio unlock; blocked
   autoplay is ignored silently
 - respects the sound setting (muted skips and stops it), pauses/resumes with `PAUSE`/`HELP`
@@ -222,4 +223,5 @@ Validation
   from a game pauses it and BACK resumes it (verified with a deterministic frame-pump harness).
 - M12: done. `web/audio/stage-start.mp3` (from the root `1 - Track 1.mp3`) plays at the start of
   every stage, pauses with Pause/Help and stops in the menu; verified playback hook, mute skip and
-  HTTP 200 (68 822 bytes, audio/mpeg). Shipped in `v0.6.5`.
+  HTTP 200 (audio/mpeg). Shipped in `v0.6.5`; `v0.6.6` ships the same track with all metadata tags
+  stripped (66 439 bytes, MPEG frames start at byte 0, no ID3v1/v2, 5.18 s duration kept).
