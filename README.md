@@ -84,6 +84,35 @@ Requirements: PHP 8.2+ with `pdo_mysql`, MySQL/MariaDB, and the local server scr
 
 The game saves a signed-in player's result automatically when a run ends, and shows the top 10 on the page.
 
+## Deploy to a new hosting (one command)
+
+Requirements on the new host: PHP 8.2+ (`pdo_mysql`, `curl`), MySQL/MariaDB with an existing
+database and user, Apache with `.htaccess`/`mod_rewrite` (or Nginx equivalents) and HTTPS.
+
+1. Create the database and user on the host (the tables are created by the installer).
+2. Copy `deploy.env.example` to `deploy.env` (git-ignored) and fill in `FTP_*`, `PUBLIC_URL`,
+   `DB_*` and optional `CORS_ORIGINS` / `GITHUB_TOKEN`.
+3. Run one of:
+   - `powershell -ExecutionPolicy Bypass -File scripts\install-hosting.ps1`
+   - double-click `scripts\install-hosting.cmd`
+   - add `-DryRun` to validate the config and print the upload plan without touching the host.
+
+The pipeline then, in order: uploads `web/*` and `api/*` over FTP atomically (`.new` → rename),
+generates `api/config.php` on the server from the env values, applies `db/migrations/001_init.sql`
+through a temporary token-protected one-shot script (removed afterwards even on failure), verifies
+the SHA-256 of every public file, checks `/api/health`, runs the 19-check API smoke test and
+deletes the smoke-test users so the leaderboard starts empty.
+
+Optional post-install hooks (need `GITHUB_TOKEN` in `deploy.env`):
+- `-UpdateApiBaseUrl` sets the repository variable `API_BASE_URL` to the new
+  `<PUBLIC_URL>/api/`;
+- `-ReleaseTag v0.7.0` also creates that git tag on the current `main` commit, so GitHub Actions
+  publishes a release-signed APK that points at the new API (push `main` first).
+
+Moving existing users/scores from the old host is a separate data step: dump `bc_users` and
+`bc_scores` from the old database and import them into the new one (the installer itself creates
+an empty database).
+
 ## API
 
 `GET /api/health`, `POST /api/register`, `POST /api/login`, `POST /api/logout`, `GET /api/me`, `POST /api/scores`, `GET /api/scores`.
