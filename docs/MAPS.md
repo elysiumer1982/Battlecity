@@ -37,6 +37,29 @@ Mistral/SambaNova free key on the current host, or put a small Cloudflare Worker
 (Cloudflare API is reachable from the host). The OpenCode Go GLM entry is only a temporary last
 resort while the subscription lasts.
 
+### Cloudflare Worker proxy for Gemini
+
+`cloudflare-worker/` contains a Worker that forwards restricted OpenAI-compatible chat requests to
+Gemini from Cloudflare's network (Gemini key stored as a Worker secret, caller authenticated with
+a random `PROXY_TOKEN`). Deploy it with `scripts/deploy-cloudflare-worker.ps1`; it sets secrets,
+runs a real Gemini request through the Worker and can prepend this provider to the API config:
+
+```php
+[
+    'name' => 'gemini-proxy',
+    'url' => 'https://battlecity-gemini-proxy.<subdomain>.workers.dev/v1/chat/completions',
+    'key' => '<PROXY_TOKEN>',
+    'model' => 'gemini-3.5-flash-lite',
+    'timeout' => 50,
+    'attempts' => 2,
+    'max_tokens' => 1500,
+    'temperature' => 0.9,
+]
+```
+
+See `cloudflare-worker/README.md` for the token setup and flags (`-DryRun`, `-UpdateHostConfig`,
+`-RemoveGoProvider`).
+
 The legacy single-provider shape (`map_ai.url` / `key` / `model`) is still accepted and treated as
 one `custom` provider, so existing configs keep working. Model names on free tiers change from
 time to time — override the `*_MODEL` values if a provider retires a model. For example, Google
