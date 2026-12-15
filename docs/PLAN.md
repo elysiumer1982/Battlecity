@@ -127,7 +127,8 @@ Validation
   the same in reverse; a small metallic spark and ping mark the clash
 - swept collision boxes cover each shell's movement during the frame so fast shells cannot pass
   through each other; same-team shells ignore each other
-- CI: Gradle dependency cache plus repository retry/backoff flags to ride out Maven Central 429s
+- CI: Gradle dependency cache, repository retry/backoff flags and Google's Maven Central mirror
+  (`maven-central.storage-download.googleapis.com`) to ride out Maven Central 429s
 
 ## Current status
 

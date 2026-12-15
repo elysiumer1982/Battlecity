@@ -71,6 +71,16 @@ jobs:
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Mirror Maven Central
+        run: |
+          # repo.maven.apache.org throttles GitHub-hosted runners with HTTP 429;
+          # Google's official Maven Central mirror serves the same coordinates.
+          grep -rl 'mavenCentral()' android --include='*.gradle' | while read -r f; do
+            sed -i "s#mavenCentral()#maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }#g" "$f"
+            echo "patched $f"
+          done
+          grep -rn 'maven-central' android --include='*.gradle'
+
       - name: Configure release signing
         if: steps.signing.outputs.enabled == 'true'
         env:
