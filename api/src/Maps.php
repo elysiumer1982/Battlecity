@@ -1,0 +1,591 @@
+<?php
+declare(strict_types=1);
+
+// Survival map generator: asks an OpenAI-compatible LLM (GLM by default) for a 13x13
+// Battle City map, validates it strictly and falls back to a local procedural map if
+// the model is unreachable or keeps returning invalid layouts.
+
+const MAP_GRID = 13;
+const MAP_BASE_ROW_11 = '....BBBBB....';
+const MAP_BASE_ROW_12 = '....BBEBB....';
+const MAP_ALLY_SPAWN = [12, 3];
+const MAP_PLAYER_SPAWN = [12, 9];
+const MAP_ENEMY_SPAWNS = [[0, 0], [0, 6], [0, 12]];
+const MAP_ALLOWED = '.BSWTIE';
+const MAP_THEMES = [
+    'river crossing with narrow bridges',
+    'steel bunkers and fortified corridors',
+    'open arena with scattered islands',
+    'frozen lake with slippery diagonals',
+    'forest trails and hidden ambush pockets',
+    'brick labyrinth with several loops',
+    'crossroads with four open lanes',
+    'broken ruins with asymmetric chambers',
+    'canal grid with steel crossings',
+    'maze of short brick walls and clear avenues',
+    'desert of steel plates and brick clusters',
+    'twin courtyards split by water and bushes',
+];
+
+function survival_map_spec(): string
+{
+    return <<<'TXT'
+You design maps for a Battle City style tank game on a 13x13 grid. Rows are 0..12 top to bottom and columns are 0..12 left to right. A map is exactly 13 strings of exactly 13 characters.
+
+Tile legend (only these characters are allowed):
+. = empty ground (tank can drive)
+B = brick wall (blocks tanks and bullets, but tanks can destroy it by shooting, so it does NOT permanently block an area)
+S = steel wall (blocks tanks and bullets permanently, except player power shots later; treat as a permanent wall for reachability)
+W = water (blocks tanks permanently, bullets fly over it; treat as a permanent wall for reachability)
+T = bush/forest (tank can drive through, hides tanks)
+I = ice (tank can drive, makes tanks slide)
+E = eagle base (exactly one, fixed)
+
+FIXED cells that must match exactly:
+- Row 12 must be exactly: ....BBEBB....
+- Row 11 must be exactly: ....BBBBB....
+- Row 0, columns 0, 6 and 12 (enemy spawns) must be '.' (empty).
+- Player spawn is row 12 column 9 ('.') and AI ally spawn is row 12 column 3 ('.') - both are already '.' from the fixed row 12.
+
+REACHABILITY rules (must all hold, checked strictly after generation):
+1. Treat S, W and E as permanent walls. From EACH enemy spawn (row 0 col 0, row 0 col 6, row 0 col 12) AND from the player spawn (row 12 col 9), moving up/down/left/right without diagonals through any tile that is not S/W/E must visit EVERY non-S/W/E tile of the grid. In other words, steel, water and the eagle must never enclose an unreachable pocket, and no area may be separated by S/W/E walls.
+2. Treat B, S, W and E as walls (only ., T and I are passable). From each of the five spawns (row 0 cols 0/6/12, row 12 cols 3 and 9) at least 20 tiles must be reachable without shooting through any brick. No tank may be boxed in by bricks at spawn.
+
+COUNT limits (whole grid):
+- Bricks B: 18 to 62 tiles
+- Steel S: 2 to 16 tiles
+- Water W: 0 to 10 tiles
+- Ice I: 0 to 14 tiles
+- Bush T: 0 to 14 tiles
+- Do not make an empty/repetitive map; use several terrain types and interesting shapes.
+
+OUTPUT: return ONLY one JSON object, no markdown, no comments, with the shape:
+{"rows":["row0","row1",...,"row12"]}
+Each row string must be exactly 13 characters. Verify every rule silently before answering.
+
+A valid EXAMPLE layout (counts: 35 bricks, 4 steel, 1 water, 2 ice, 6 bushes; every spawn is open and all areas are reachable). Do NOT copy it; use it only to see the structure and make a clearly different map for the requested theme:
+{"rows":["..B.....B....",".BB..S....BB.","...T.....T...",".B.BB.S.BB.B.",".B....W....B.","....I.....I..","..BBB.....BBB",".T...B.B...T.","...S.....S...",".BB..T.T..BB.",".............","....BBBBB....","....BBEBB...."]}
+
+Extra clarity for the counts: count every row from 0 to 12 and count characters 0..12 in each row. Keep steel <= 16 and water <= 10 so the board cannot be split into disconnected rooms; never let water or steel form a closed loop or cut a spawn off from the rest of the map. Keep several wide open lanes from the top row to row 10.
+TXT;
+}
+
+function survival_user_prompt(string $theme, int $seed, int $difficulty): string
+{
+    $difficulty = max(1, min(10, $difficulty));
+    return "Create a NEW Battle City survival map.\n"
+        . "Theme hint: {$theme}.\n"
+        . "Random seed: {$seed}. Difficulty level: {$difficulty}/10 (higher means a bit denser, keep it fair).\n"
+        . "Make the layout clearly different from classic campaign maps: use your own structure, landmarks and terrain mix.\n"
+        . "Before answering, check: fixed rows 11 and 12, empty enemy spawns at row 0 columns 0/6/12, all non-S/W/E tiles reachable from every spawn, every spawn has at least 20 tiles reachable through only ., T and I, and the tile count limits.\n"
+        . 'Respond with JSON only: {"rows":[...]}';
+}
+
+function survival_map_system_prompt(): string
+{
+    return "You are a careful level designer for a grid-based tank game. Follow the specification exactly and answer with JSON only.\n\n"
+        . survival_map_spec();
+}
+
+/**
+ * Validates a candidate survival map.
+ * @param mixed $rows
+ * @return array{valid:bool,errors:string[],stats:array<string,int>}
+ */
+function validate_survival_map($rows): array
+{
+    $errors = [];
+    $stats = ['bricks' => 0, 'steel' => 0, 'water' => 0, 'ice' => 0, 'bush' => 0, 'empty' => 0, 'non_hard' => 0];
+    if (!is_array($rows) || count($rows) !== MAP_GRID) {
+        return ['valid' => false, 'errors' => ['map must be an array of 13 row strings'], 'stats' => $stats];
+    }
+    $grid = [];
+    foreach (array_values($rows) as $r => $row) {
+        if (!is_string($row) || strlen($row) !== MAP_GRID) {
+            $errors[] = "row $r must be a 13-character string";
+            continue;
+        }
+        $chars = str_split($row);
+        foreach ($chars as $c => $ch) {
+            if (strpos(MAP_ALLOWED, $ch) === false) {
+                $errors[] = "row $r col $c has invalid character '$ch'";
+            }
+        }
+        $grid[$r] = $chars;
+    }
+    if (count($grid) !== MAP_GRID || $errors) {
+        return ['valid' => false, 'errors' => array_slice($errors, 0, 12), 'stats' => $stats];
+    }
+    if (implode('', $grid[11]) !== MAP_BASE_ROW_11) {
+        $errors[] = 'row 11 must be exactly ' . MAP_BASE_ROW_11;
+    }
+    if (implode('', $grid[12]) !== MAP_BASE_ROW_12) {
+        $errors[] = 'row 12 must be exactly ' . MAP_BASE_ROW_12;
+    }
+    $eagleCount = 0;
+    foreach ($grid as $r => $chars) {
+        foreach ($chars as $c => $ch) {
+            if ($ch === 'E') {
+                $eagleCount++;
+                if ($r !== 12 || $c !== 6) {
+                    $errors[] = "eagle E may only be at row 12 col 6 (found row $r col $c)";
+                }
+            }
+            if ($ch === 'B') $stats['bricks']++;
+            elseif ($ch === 'S') $stats['steel']++;
+            elseif ($ch === 'W') $stats['water']++;
+            elseif ($ch === 'I') $stats['ice']++;
+            elseif ($ch === 'T') $stats['bush']++;
+            elseif ($ch === '.') $stats['empty']++;
+        }
+    }
+    if ($eagleCount !== 1) {
+        $errors[] = 'exactly one eagle E is required';
+    }
+    foreach (array_merge(MAP_ENEMY_SPAWNS, [MAP_PLAYER_SPAWN, MAP_ALLY_SPAWN]) as [$r, $c]) {
+        if ($grid[$r][$c] !== '.') {
+            $errors[] = "spawn row $r col $c must be '.'";
+        }
+    }
+    if ($stats['bricks'] < 18 || $stats['bricks'] > 62) $errors[] = "bricks count {$stats['bricks']} outside 18-62";
+    if ($stats['steel'] < 2 || $stats['steel'] > 16) $errors[] = "steel count {$stats['steel']} outside 2-16";
+    if ($stats['water'] < 0 || $stats['water'] > 10) $errors[] = "water count {$stats['water']} outside 0-10";
+    if ($stats['ice'] < 0 || $stats['ice'] > 14) $errors[] = "ice count {$stats['ice']} outside 0-14";
+    if ($stats['bush'] < 0 || $stats['bush'] > 14) $errors[] = "bush count {$stats['bush']} outside 0-14";
+
+    $nonHard = 0;
+    for ($r = 0; $r < MAP_GRID; $r++) {
+        for ($c = 0; $c < MAP_GRID; $c++) {
+            if (!in_array($grid[$r][$c], ['S', 'W', 'E'], true)) {
+                $nonHard++;
+            }
+        }
+    }
+    $stats['non_hard'] = $nonHard;
+
+    $flood = static function (int $startR, int $startC, bool $hardOnly) use ($grid): int {
+        $blocked = $hardOnly ? ['S', 'W', 'E'] : ['B', 'S', 'W', 'E'];
+        $seen = array_fill(0, MAP_GRID * MAP_GRID, false);
+        $stack = [[$startR, $startC]];
+        $seen[$startR * MAP_GRID + $startC] = true;
+        $count = 0;
+        while ($stack) {
+            [$r, $c] = array_pop($stack);
+            $count++;
+            foreach ([[1, 0], [-1, 0], [0, 1], [0, -1]] as [$dr, $dc]) {
+                $nr = $r + $dr;
+                $nc = $c + $dc;
+                if ($nr < 0 || $nc < 0 || $nr >= MAP_GRID || $nc >= MAP_GRID) continue;
+                $idx = $nr * MAP_GRID + $nc;
+                if ($seen[$idx]) continue;
+                if (in_array($grid[$nr][$nc], $blocked, true)) continue;
+                $seen[$idx] = true;
+                $stack[] = [$nr, $nc];
+            }
+        }
+        return $count;
+    };
+
+    $hardSpawns = array_merge(MAP_ENEMY_SPAWNS, [MAP_PLAYER_SPAWN]);
+    foreach ($hardSpawns as [$r, $c]) {
+        if ($grid[$r][$c] === 'S' || $grid[$r][$c] === 'W' || $grid[$r][$c] === 'E') continue;
+        $reached = $flood($r, $c, true);
+        if ($reached !== $nonHard) {
+            $errors[] = "from spawn row $r col $c only $reached of $nonHard non-S/W/E tiles are reachable (walled off area)";
+        }
+    }
+    $openSpawns = array_merge(MAP_ENEMY_SPAWNS, [MAP_PLAYER_SPAWN, MAP_ALLY_SPAWN]);
+    foreach ($openSpawns as [$r, $c]) {
+        if ($grid[$r][$c] !== '.') continue;
+        $openArea = $flood($r, $c, false);
+        if ($openArea < 20) {
+            $errors[] = "spawn row $r col $c has only $openArea tiles reachable without shooting bricks (needs 20)";
+        }
+    }
+
+    return ['valid' => !$errors, 'errors' => $errors, 'stats' => $stats];
+}
+
+function survival_extract_rows(string $content): ?array
+{
+    $text = trim($content);
+    if ($text === '') return null;
+    if (preg_match('/```(?:json)?\s*(.*?)```/is', $text, $m)) {
+        $text = trim($m[1]);
+    }
+    $start = strpos($text, '{');
+    $end = strrpos($text, '}');
+    if ($start === false || $end === false || $end <= $start) return null;
+    $data = json_decode(substr($text, $start, $end - $start + 1), true);
+    if (!is_array($data)) return null;
+    if (isset($data['rows']) && is_array($data['rows'])) return array_values($data['rows']);
+    if (array_is_list($data) && count($data) === MAP_GRID) return array_values($data);
+    return null;
+}
+
+function survival_ai_config(): array
+{
+    $cfg = app_config();
+    $ai = $cfg['map_ai'] ?? [];
+    return [
+        'url' => trim((string)($ai['url'] ?? '')),
+        'key' => trim((string)($ai['key'] ?? '')),
+        'model' => trim((string)($ai['model'] ?? '')),
+        'timeout' => max(10, (int)($ai['timeout'] ?? 60)),
+        'attempts' => max(1, min(3, (int)($ai['attempts'] ?? 2))),
+    ];
+}
+
+function survival_call_ai(array $messages, array $ai): string
+{
+    if ($ai['url'] === '' || $ai['key'] === '' || $ai['model'] === '') {
+        throw new RuntimeException('map_ai is not configured');
+    }
+    if (!function_exists('curl_init')) {
+        throw new RuntimeException('curl extension is missing');
+    }
+    $payloadData = [
+        'model' => $ai['model'],
+        'messages' => $messages,
+        'temperature' => 0.9,
+        'max_tokens' => 1000,
+        'stream' => false,
+    ];
+    // GLM-5.3-Flash is a reasoning model: without this it spends the whole token budget on
+    // hidden reasoning and returns empty content. Disable thinking for deterministic map JSON.
+    if (stripos($ai['model'], 'glm') !== false) {
+        $payloadData['thinking'] = ['type' => 'disabled'];
+    }
+    $payload = json_encode($payloadData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $ch = curl_init($ai['url']);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => $payload,
+        CURLOPT_TIMEOUT => $ai['timeout'],
+        CURLOPT_CONNECTTIMEOUT => 15,
+        CURLOPT_HTTPHEADER => [
+            'Authorization: Bearer ' . $ai['key'],
+            'Content-Type: application/json',
+            'User-Agent: BattleCity-MapAI/1.0',
+            'x-opencode-session: battlecity-map-' . bin2hex(random_bytes(8)),
+        ],
+    ]);
+    $raw = curl_exec($ch);
+    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
+    if ($raw === false || $status < 200 || $status >= 300) {
+        throw new RuntimeException("map_ai HTTP $status" . ($err !== '' ? " ($err)" : '') . ': ' . substr((string)$raw, 0, 300));
+    }
+    $json = json_decode((string)$raw, true);
+    $content = $json['choices'][0]['message']['content'] ?? null;
+    if (!is_string($content) || trim($content) === '') {
+        throw new RuntimeException('map_ai returned an empty response');
+    }
+    return $content;
+}
+
+function survival_theme_weights(string $theme): array
+{
+    $t = strtolower($theme);
+    $weights = ['B' => 26, 'S' => 4, 'W' => 2, 'I' => 0, 'T' => 2];
+    if (strpos($t, 'ice') !== false || strpos($t, 'frozen') !== false || strpos($t, 'snow') !== false) {
+        $weights['I'] = 9; $weights['B'] = 20; $weights['W'] = 1;
+    } elseif (strpos($t, 'water') !== false || strpos($t, 'river') !== false || strpos($t, 'canal') !== false || strpos($t, 'lake') !== false) {
+        $weights['W'] = 7; $weights['I'] = 1; $weights['B'] = 20;
+    } elseif (strpos($t, 'steel') !== false || strpos($t, 'fort') !== false || strpos($t, 'bunker') !== false) {
+        $weights['S'] = 9; $weights['B'] = 22;
+    } elseif (strpos($t, 'forest') !== false || strpos($t, 'bush') !== false || strpos($t, 'jungle') !== false) {
+        $weights['T'] = 9; $weights['I'] = 1; $weights['B'] = 20;
+    } elseif (strpos($t, 'brick') !== false || strpos($t, 'labyrinth') !== false || strpos($t, 'maze') !== false || strpos($t, 'ruin') !== false) {
+        $weights['B'] = 35; $weights['S'] = 3;
+    }
+    return $weights;
+}
+
+/**
+ * Procedural fallback used when the AI is unavailable or returns invalid maps.
+ * @return array{rows:string[],meta:array<string,mixed>}
+ */
+function generate_survival_map_fallback(?string $theme = null, int $difficulty = 1): array
+{
+    $theme = $theme ?: MAP_THEMES[random_int(0, count(MAP_THEMES) - 1)];
+    $weights = survival_theme_weights($theme);
+    $protected = [];
+    foreach (MAP_ENEMY_SPAWNS as [$r, $c]) $protected[$r * MAP_GRID + $c] = true;
+    // Keep the cells around enemy spawns and the side lanes near the base openable.
+    foreach (MAP_ENEMY_SPAWNS as [$r, $c]) {
+        foreach ([[0, 1], [0, -1], [1, 0]] as [$dr, $dc]) {
+            $nr = $r + $dr; $nc = $c + $dc;
+            if ($nr >= 0 && $nr < 11 && $nc >= 0 && $nc < MAP_GRID) $protected[$nr * MAP_GRID + $nc] = true;
+        }
+    }
+    foreach ([12 * MAP_GRID + 3, 12 * MAP_GRID + 9, 11 * MAP_GRID + 3, 11 * MAP_GRID + 9] as $idx) $protected[$idx] = true;
+
+    for ($attempt = 0; $attempt < 300; $attempt++) {
+        $grid = array_fill(0, MAP_GRID, array_fill(0, MAP_GRID, '.'));
+        $grid[11] = str_split(MAP_BASE_ROW_11);
+        $grid[12] = str_split(MAP_BASE_ROW_12);
+        $scale = 0.75 + ($difficulty - 1) * 0.05;
+        $targets = [
+            'B' => random_int(24, 48),
+            'S' => max(2, min(14, (int)round($weights['S'] * (0.6 + mt_rand() / mt_getrandmax() * 0.9) * $scale))),
+            'W' => max(0, (int)round($weights['W'] * (0.5 + mt_rand() / mt_getrandmax() * 1.0))),
+            'I' => max(0, (int)round($weights['I'] * (0.6 + mt_rand() / mt_getrandmax() * 0.8))),
+            'T' => max(0, (int)round($weights['T'] * (0.5 + mt_rand() / mt_getrandmax() * 1.0))),
+        ];
+        $targets['B'] = max(18, min(62, (int)round($targets['B'] * $scale)));
+        $targets['S'] = max(2, min(16, $targets['S']));
+        $targets['W'] = max(0, min(10, $targets['W']));
+        $targets['I'] = max(0, min(14, $targets['I']));
+        $targets['T'] = max(0, min(14, $targets['T']));
+
+        $free = [];
+        for ($r = 0; $r < 11; $r++) {
+            for ($c = 0; $c < MAP_GRID; $c++) {
+                if (!isset($protected[$r * MAP_GRID + $c])) $free[] = [$r, $c];
+            }
+        }
+        shuffle($free);
+        $cursor = 0;
+        $placed = ['B' => 0, 'S' => 0, 'W' => 0, 'I' => 0, 'T' => 0];
+        // Lay bricks in small clusters and the rest as scattered terrain so layouts look varied.
+        foreach (['S', 'W', 'I', 'T', 'B'] as $kind) {
+            $need = $targets[$kind];
+            $guard = 0;
+            while ($placed[$kind] < $need && $cursor < count($free) && $guard < 400) {
+                $guard++;
+                [$r, $c] = $free[$cursor++ % count($free)];
+                if ($grid[$r][$c] !== '.') continue;
+                if ($kind === 'B' && $placed['B'] < $need && mt_rand(0, 99) < 55) {
+                    $grid[$r][$c] = 'B';
+                    $placed['B']++;
+                    foreach ([[0, 1], [1, 0]] as [$dr, $dc]) {
+                        $nr = $r + $dr; $nc = $c + $dc;
+                        if ($nr < 11 && $nc < MAP_GRID && $grid[$nr][$nc] === '.' && !isset($protected[$nr * MAP_GRID + $nc]) && $placed['B'] < $need && mt_rand(0, 99) < 45) {
+                            $grid[$nr][$nc] = 'B';
+                            $placed['B']++;
+                        }
+                    }
+                } elseif ($kind !== 'B') {
+                    $grid[$r][$c] = $kind;
+                    $placed[$kind]++;
+                }
+            }
+        }
+        $rows = array_map(static fn(array $chars): string => implode('', $chars), $grid);
+        $check = validate_survival_map($rows);
+        if ($check['valid']) {
+            return ['rows' => $rows, 'meta' => ['source' => 'fallback', 'model' => null, 'theme' => $theme, 'seed' => random_int(1000, 999999), 'attempts' => 1, 'stats' => $check['stats']]];
+        }
+    }
+    // Last-resort fixed valid map in case even 300 attempts failed (should never happen).
+    $rows = array_fill(0, 13, '.............');
+    $rows[3] = '..BBB...BBB..';
+    $rows[6] = '..S.......S..';
+    $rows[9] = '...T.....T...';
+    $rows[11] = MAP_BASE_ROW_11;
+    $rows[12] = MAP_BASE_ROW_12;
+    $check = validate_survival_map($rows);
+    return ['rows' => $rows, 'meta' => ['source' => 'fallback', 'model' => null, 'theme' => 'classic', 'seed' => 0, 'attempts' => 1, 'stats' => $check['stats']]];
+}
+
+/**
+ * Generates one survival map, preferring the configured LLM and falling back locally.
+ * @return array{rows:string[],meta:array<string,mixed>}
+ */
+function generate_survival_map(?string $theme = null, int $difficulty = 1): array
+{
+    $theme = ($theme !== null && trim($theme) !== '') ? trim($theme) : MAP_THEMES[random_int(0, count(MAP_THEMES) - 1)];
+    $difficulty = max(1, min(10, $difficulty));
+    $seed = random_int(1000, 999999);
+    $ai = survival_ai_config();
+    $messages = [
+        ['role' => 'system', 'content' => survival_map_system_prompt()],
+        ['role' => 'user', 'content' => survival_user_prompt($theme, $seed, $difficulty)],
+    ];
+    $errors = [];
+    $usedAttempts = 0;
+    $configured = $ai['url'] !== '' && $ai['key'] !== '' && $ai['model'] !== '';
+    if ($configured) {
+        for ($i = 1; $i <= $ai['attempts']; $i++) {
+            $usedAttempts = $i;
+            $content = null;
+            try {
+                $content = survival_call_ai($messages, $ai);
+                $rows = survival_extract_rows($content);
+                if ($rows === null) {
+                    $errors[] = 'response did not contain a JSON object with rows';
+                    $feedback = 'Your previous answer was not valid JSON in the required {"rows":[...]} shape. Return ONLY that JSON object, 13 strings of 13 characters.';
+                } else {
+                    $rows = survival_repair_map($rows);
+                    if ($rows === null) {
+                        $errors[] = 'map rows must be 13 strings of 13 allowed characters (. B S W T I E)';
+                        $feedback = 'Your previous map had rows that were not 13 characters or used unsupported characters. Return ONLY a corrected JSON object {"rows":[...]} with 13 strings of exactly 13 characters from . B S W T I E.';
+                    } else {
+                        $check = validate_survival_map($rows);
+                        if ($check['valid']) {
+                            return ['rows' => $rows, 'meta' => [
+                                'source' => 'ai',
+                                'model' => $ai['model'],
+                                'theme' => $theme,
+                                'seed' => $seed,
+                                'difficulty' => $difficulty,
+                                'attempts' => $i,
+                                'stats' => $check['stats'],
+                            ]];
+                        }
+                        $errors[] = implode('; ', $check['errors']);
+                        $feedback = "Your map failed the automatic validation:\n- " . implode("\n- ", $check['errors'])
+                            . "\nFix every issue and return ONLY the corrected JSON object {\"rows\":[...]}.";
+                    }
+                }
+            } catch (Throwable $e) {
+                $errors[] = $e->getMessage();
+                $feedback = 'Your previous answer could not be used. Return ONLY the JSON object {"rows":[...]} for a valid map that follows the specification.';
+                error_log('battlecity map_ai: ' . $e->getMessage());
+            }
+            if ($i < $ai['attempts']) {
+                $messages[] = ['role' => 'assistant', 'content' => is_string($content) ? mb_substr($content, 0, 1400) : '{}'];
+                $messages[] = ['role' => 'user', 'content' => $feedback];
+            }
+        }
+    } else {
+        $errors[] = 'map_ai is not configured';
+    }
+
+    $fallback = generate_survival_map_fallback($theme, $difficulty);
+    $fallback['meta']['source'] = 'fallback';
+    $fallback['meta']['model'] = $configured ? $ai['model'] : null;
+    $fallback['meta']['theme'] = $theme;
+    $fallback['meta']['seed'] = $seed;
+    $fallback['meta']['difficulty'] = $difficulty;
+    $fallback['meta']['attempts'] = $usedAttempts;
+    $fallback['meta']['errors'] = array_slice($errors, 0, 3);
+    return $fallback;
+}
+
+/**
+ * Repairs small rule violations in a model map (fixed rows, stray eagles, over-limit terrain,
+ * missing minimum bricks/steel) while keeping reachability intact. Returns null when the rows
+ * are not even 13x13 of allowed characters.
+ * @param mixed $rows
+ * @return string[]|null
+ */
+function survival_repair_map($rows): ?array
+{
+    if (!is_array($rows) || count($rows) !== MAP_GRID) return null;
+    $grid = [];
+    foreach (array_values($rows) as $r => $row) {
+        if (!is_string($row) || strlen($row) !== MAP_GRID) return null;
+        $chars = str_split($row);
+        foreach ($chars as $ch) {
+            if (strpos(MAP_ALLOWED, $ch) === false) return null;
+        }
+        $grid[$r] = $chars;
+    }
+    $grid[11] = str_split(MAP_BASE_ROW_11);
+    $grid[12] = str_split(MAP_BASE_ROW_12);
+    foreach (MAP_ENEMY_SPAWNS as [$r, $c]) $grid[$r][$c] = '.';
+    for ($r = 0; $r < 11; $r++) {
+        for ($c = 0; $c < MAP_GRID; $c++) {
+            if ($grid[$r][$c] === 'E') $grid[$r][$c] = '.';
+        }
+    }
+
+    $toRows = static function (array $g): array {
+        return array_map(static fn(array $chars): string => implode('', $chars), $g);
+    };
+    $structureErrors = static function (array $g) use ($toRows): array {
+        $check = validate_survival_map($toRows($g));
+        return array_values(array_filter($check['errors'], static fn(string $e): bool => !str_contains($e, ' count ')));
+    };
+    $counts = static function (array $g, string $kind): int {
+        $n = 0;
+        foreach ($g as $chars) foreach ($chars as $ch) if ($ch === $kind) $n++;
+        return $n;
+    };
+    $shufflePositions = static function (array $g, string $kind): array {
+        $pos = [];
+        for ($r = 0; $r < 11; $r++) {
+            for ($c = 0; $c < MAP_GRID; $c++) if ($g[$r][$c] === $kind) $pos[] = [$r, $c];
+        }
+        shuffle($pos);
+        return $pos;
+    };
+
+    // Trim over-limit terrain to '.'; removing obstacles never hurts reachability.
+    $max = ['T' => 14, 'I' => 14, 'W' => 10, 'S' => 16, 'B' => 62];
+    foreach ($max as $kind => $limit) {
+        $excess = $counts($grid, $kind) - $limit;
+        if ($excess <= 0) continue;
+        foreach (array_slice($shufflePositions($grid, $kind), 0, $excess) as [$r, $c]) {
+            $grid[$r][$c] = '.';
+        }
+    }
+
+    // Add missing minimum steel/bricks only where reachability and open spawn areas stay valid.
+    $minimums = ['S' => 2, 'B' => 18];
+    $protected = [0 * MAP_GRID + 0 => true, 0 * MAP_GRID + 6 => true, 0 * MAP_GRID + 12 => true];
+    foreach ($minimums as $kind => $minCount) {
+        $guard = 0;
+        while ($counts($grid, $kind) < $minCount && $guard < 60) {
+            $guard++;
+            $candidates = [];
+            for ($r = 0; $r < 11; $r++) {
+                for ($c = 0; $c < MAP_GRID; $c++) {
+                    if ($grid[$r][$c] === '.' && !isset($protected[$r * MAP_GRID + $c])) $candidates[] = [$r, $c];
+                }
+            }
+            shuffle($candidates);
+            $placed = false;
+            foreach ($candidates as [$r, $c]) {
+                $grid[$r][$c] = $kind;
+                if (!$structureErrors($grid)) {
+                    $placed = true;
+                    break;
+                }
+                $grid[$r][$c] = '.';
+            }
+            if (!$placed) break;
+        }
+    }
+
+    return $toRows($grid);
+}
+
+/** Simple per-IP throttle for the public map endpoint. Returns false when over the limit. */
+function survival_map_throttle(string $ip, int $limit = 20, int $windowSeconds = 60): bool
+{
+    $dir = sys_get_temp_dir();
+    $file = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR . 'bc_map_limit_' . sha1($ip) . '.json';
+    $now = time();
+    $stamps = [];
+    $fp = @fopen($file, 'c+');
+    if ($fp === false) {
+        return true; // throttle storage unavailable: fail open
+    }
+    try {
+        if (flock($fp, LOCK_EX)) {
+            $raw = stream_get_contents($fp);
+            $decoded = json_decode((string)$raw, true);
+            if (is_array($decoded)) {
+                $stamps = array_values(array_filter($decoded, static fn($t): bool => is_int($t) && $t > $now - $windowSeconds));
+            }
+            if (count($stamps) >= $limit) {
+                flock($fp, LOCK_UN);
+                return false;
+            }
+            $stamps[] = $now;
+            ftruncate($fp, 0);
+            rewind($fp);
+            fwrite($fp, json_encode($stamps));
+            fflush($fp);
+            flock($fp, LOCK_UN);
+        }
+    } finally {
+        fclose($fp);
+    }
+    return true;
+}

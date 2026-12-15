@@ -2,9 +2,13 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/src/Db.php';
+require_once __DIR__ . '/src/Maps.php';
 
 const MAX_SCORE = 24000;      // 3 stages x 20 enemies x 400 points (armor), with headroom checked per kill below
 const MAX_KILLS = 60;         // 3 stages x 20 enemies
+const MAX_SURVIVAL_STAGE = 255;
+const MAX_SURVIVAL_KILLS = 5100;   // 255 stages x 20 enemies
+const MAX_SURVIVAL_SCORE = 2040000; // 255 stages x 20 enemies x 400 points
 const POINTS_PER_KILL = 400;  // highest enemy value
 const TOKEN_HEX = '/^[a-f0-9]{64}$/';
 
@@ -149,16 +153,29 @@ function handle_submit_score(): void
     $stage = $in['stage'] ?? null;
     $kills = $in['kills'] ?? null;
     $result = $in['result'] ?? null;
-    if (!is_int($score) || $score < 0 || $score > MAX_SCORE) fail(422, 'score: integer 0-' . MAX_SCORE);
-    if (!is_int($stage) || $stage < 1 || $stage > 3) fail(422, 'stage: 1-3');
-    if (!is_int($kills) || $kills < 0 || $kills > MAX_KILLS) fail(422, 'kills: integer 0-' . MAX_KILLS);
+    $mode = $in['mode'] ?? 'campaign';
+    if (!in_array($mode, ['campaign', 'survival'], true)) fail(422, 'mode: campaign or survival');
+    if (!is_int($score) || $score < 0) fail(422, 'score: non-negative integer');
+    if (!is_int($stage) || !is_int($kills) || $kills < 0) fail(422, 'stage and kills must be integers');
     if (!in_array($result, ['gameover', 'victory'], true)) fail(422, 'result: gameover or victory');
-    if ($score > $kills * POINTS_PER_KILL) fail(422, 'score is higher than the kills allow');
-    if ($result === 'victory' && ($stage !== 3 || $kills !== MAX_KILLS)) fail(422, 'victory needs stage 3 and 60 kills');
-    if ($stage < 3 && $kills > ($stage - 1) * 20 + 20) fail(422, 'kills do not fit the stage');
+    if ($mode === 'survival') {
+        if ($score > MAX_SURVIVAL_SCORE) fail(422, 'score: integer 0-' . MAX_SURVIVAL_SCORE);
+        if ($stage < 1 || $stage > MAX_SURVIVAL_STAGE) fail(422, 'stage: 1-' . MAX_SURVIVAL_STAGE);
+        if ($kills > MAX_SURVIVAL_KILLS) fail(422, 'kills: integer 0-' . MAX_SURVIVAL_KILLS);
+        if ($result !== 'gameover') fail(422, 'survival runs end with gameover');
+        if ($kills > $stage * 20) fail(422, 'kills do not fit the survival stage');
+        if ($score > $kills * POINTS_PER_KILL) fail(422, 'score is higher than the kills allow');
+    } else {
+        if ($score > MAX_SCORE) fail(422, 'score: integer 0-' . MAX_SCORE);
+        if ($stage < 1 || $stage > 3) fail(422, 'stage: 1-3');
+        if ($kills > MAX_KILLS) fail(422, 'kills: integer 0-' . MAX_KILLS);
+        if ($score > $kills * POINTS_PER_KILL) fail(422, 'score is higher than the kills allow');
+        if ($result === 'victory' && ($stage !== 3 || $kills !== MAX_KILLS)) fail(422, 'victory needs stage 3 and 60 kills');
+        if ($stage < 3 && $kills > ($stage - 1) * 20 + 20) fail(422, 'kills do not fit the stage');
+    }
 
-    $stmt = db()->prepare('INSERT INTO bc_scores (user_id, score, stage, kills, result) VALUES (?, ?, ?, ?, ?)');
-    $stmt->execute([$user['id'], $score, $stage, $kills, $result]);
+    $stmt = db()->prepare('INSERT INTO bc_scores (user_id, score, stage, kills, result, mode) VALUES (?, ?, ?, ?, ?, ?)');
+    $stmt->execute([$user['id'], $score, $stage, $kills, $result, $mode]);
     $id = (int) db()->lastInsertId();
     $rank = db()->prepare('SELECT COUNT(*) + 1 FROM (SELECT user_id, MAX(score) AS best FROM bc_scores GROUP BY user_id) t WHERE t.best > ?');
     $rank->execute([$score]);
@@ -171,8 +188,8 @@ function handle_leaderboard(): void
     $limit = max(1, min(50, $limit));
     // one row per player: their best run, earliest first on a tie
     $stmt = db()->prepare(
-        'SELECT username, score, stage, kills, result, created_at FROM (
-             SELECT u.username, s.score, s.stage, s.kills, s.result, s.created_at,
+        'SELECT username, score, stage, kills, result, mode, created_at FROM (
+             SELECT u.username, s.score, s.stage, s.kills, s.result, s.mode, s.created_at,
                     ROW_NUMBER() OVER (PARTITION BY s.user_id ORDER BY s.score DESC, s.created_at ASC) AS rn
              FROM bc_scores s JOIN bc_users u ON u.id = s.user_id
          ) t
@@ -182,6 +199,24 @@ function handle_leaderboard(): void
     $stmt->bindValue(1, $limit, PDO::PARAM_INT);
     $stmt->execute();
     send(200, ['scores' => $stmt->fetchAll()]);
+}
+
+function handle_survival_map(): void
+{
+    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    if (!survival_map_throttle($ip)) {
+        fail(429, 'too many map requests, try again shortly');
+    }
+    $in = json_body();
+    $theme = isset($in['theme']) && is_string($in['theme']) ? trim($in['theme']) : null;
+    $difficulty = isset($in['difficulty']) && is_int($in['difficulty']) ? $in['difficulty'] : 1;
+    try {
+        $map = generate_survival_map($theme, $difficulty);
+    } catch (Throwable $e) {
+        error_log('battlecity survival map: ' . $e->getMessage());
+        $map = generate_survival_map_fallback($theme, $difficulty);
+    }
+    send(200, ['ok' => true, 'rows' => $map['rows'], 'meta' => $map['meta']]);
 }
 
 function route(): void
@@ -206,6 +241,7 @@ function route(): void
         'GET /me' => fn() => send(200, ['user' => require_user()]),
         'POST /scores' => 'handle_submit_score',
         'GET /scores' => 'handle_leaderboard',
+        'POST /maps/survival' => 'handle_survival_map',
     ];
     $key = "$method $path";
     if (!isset($routes[$key])) fail(404, 'not found');

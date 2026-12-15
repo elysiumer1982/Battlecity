@@ -26,7 +26,8 @@ async function loadBoard() {
     const who = document.createElement("span");
     who.textContent = row.username;
     const pts = document.createElement("span");
-    pts.textContent = `${String(row.score).padStart(6, "0")}  S${row.stage}`;
+    const modeTag = row.mode === "survival" ? "SV" : "S";
+    pts.textContent = `${String(row.score).padStart(6, "0")}  ${modeTag}${row.stage}`;
     li.append(who, pts);
     list.append(li);
   }
@@ -62,6 +63,7 @@ export function checkRun(game) {
     stage: game.stage + 1,
     kills: game.totalKills,
     result: game.state === "victory" ? "victory" : "gameover",
+    mode: game.playMode === "survival" ? "survival" : "campaign",
   };
   api("scores", { method: "POST", body })
     .then((res) => {

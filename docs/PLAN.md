@@ -190,6 +190,33 @@ Validation
 - verified: DryRun plan (19 files + config + installer), `php -l` on all templates and generated
   files, installer `install`/`cleanup` against local MariaDB (tables created, smoke users deleted)
 
+## M14 — Campaign/Survival menus and AI survival maps
+
+- first-level menu: CAMPAIGN, SURVIVAL, HELP, OPTIONS; Campaign and Survival open a second-level
+  menu with 1 PLAYER, 2 PLAYERS (AI CO-OP) and BACK
+- Help now has three pages: MODES (Campaign and Survival descriptions), BONUSES, ENEMY TANKS
+- Campaign keeps the 3 classic stages; Survival is endless: every stage uses a freshly generated
+  13x13 map (API `POST /maps/survival`, GLM `glm-5.3-flash` via OpenCode Go with thinking disabled),
+  prefetched while the current stage runs and waited on in `stageclear` if not ready yet
+- prompt in `api/src/Maps.php`: legend, fixed base rows 11/12, spawn cells, brick/steel/water/
+  ice/bush count limits, hard-wall reachability from every spawn to all non-S/W/E tiles, open area
+  of 20+ tiles around each spawn, a valid example and strict `{"rows":[...]}` JSON; random theme
+  (12), seed and difficulty are injected per request
+- output pipeline: extract JSON → repair minor violations (fixed rows/spawns, trim over-limit
+  terrain, add missing minimum bricks/steel where reachability stays valid) → strict validator →
+  retry with error feedback → procedural fallback map; live tests: 4/4 AI maps valid in
+  2.6-6.4 s, 40 fallback maps valid and unique in 77 ms
+- validated maps are checked again client-side (`web/js/mapgen.js`); `web/js/survival.js` falls
+  back to a local generator when the API is unreachable or slow (>15 s), so Survival also works
+  offline in the APK
+- MCP server `api/mcp.php` (stateless Streamable HTTP JSON-RPC, bearer `mcp.token`): tools
+  `create_survival_map`, `validate_survival_map`, `get_map_prompt`; documented in `docs/MAPS.md`
+- scores: migration `002_survival.sql` widens `kills` and adds `mode` (`campaign`/`survival`);
+  API validates survival runs separately (stage 1-255, kills <= stage*20, gameover only, score up
+  to 2,040,000) and leaderboard returns `mode`; client submits `mode` and shows `SV<stage>`
+- config/deploy: `map_ai` and `mcp` blocks in `api/config.example.php`, `MAP_AI_*` / `MCP_TOKEN`
+  in `deploy.env.example` and generated `config.php`; docs updated in `docs/API.md`, `docs/MAPS.md`
+
 ## Current status
 
 - M1: done. Web client with 3 stages, 3 enemy types, 5 power-ups, lives and touch controls.
@@ -255,3 +282,7 @@ Validation
   `migrate.env.example`) built on committed PHP templates in `scripts/hosting/` (all migrations
   bundled, auto-discovery of web/api files, private `.local/` backup, transactional id-mapped
   import), plus `docs/HOSTING.md` as the pipeline source of truth with the maintenance rule.
+- M14: done. Campaign/Survival two-layer menu with AI co-op choices, 3-page Help, GLM-generated
+  validated survival maps (`POST /api/maps/survival`), map MCP server (`api/mcp.php`), survival
+  scoring (`mode` column + validation) and offline fallback; verified with PHP/Node tests, live
+  GLM generation, MCP calls and a frame-pump menu/survival browser harness. Shipped in `v0.7.0`.

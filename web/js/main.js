@@ -5,6 +5,7 @@ import { Effects } from "./fx.js";
 import * as audio from "./audio.js";
 import * as haptics from "./haptics.js";
 import { initAccount, checkRun } from "./account.js";
+import { fetchSurvivalMap } from "./survival.js";
 
 const canvas = document.getElementById("screen");
 const ctx = canvas.getContext("2d");
@@ -26,6 +27,8 @@ const coarse = window.matchMedia("(pointer: coarse)").matches;
 
 let paused = false;
 let overlayActive = false; // Help opened from the game: pauses updates and returns to the game
+let survivalNextPromise = null;
+let survivalStarting = false;
 let fire = false;
 const held = [];
 const KEYS = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
@@ -62,20 +65,74 @@ function syncChrome() {
   syncPauseButton();
 }
 
-function startGame(mode) {
+function startGame(action) {
+  const players = typeof action === "string" ? action : (action.players === "coop" ? "coop" : "solo");
+  const play = typeof action === "string" ? "campaign" : (action.play === "survival" ? "survival" : "campaign");
+  if (survivalStarting) return;
+  if (play === "survival") {
+    startSurvival(players);
+    return;
+  }
+  menu.loadingMessage = null;
   menu.active = false;
   overlayActive = false;
   paused = false;
   held.length = 0;
   fire = false;
+  survivalNextPromise = null;
   game.drainEvents();
-  game.start(mode);
+  game.start(players, { survival: false });
   syncChrome();
+}
+
+function prefetchNextSurvival(difficulty) {
+  survivalNextPromise = fetchSurvivalMap({ difficulty }).then((res) => res.rows);
+}
+
+async function startSurvival(players) {
+  survivalStarting = true;
+  menu.loadingMessage = "GENERATING MAP";
+  menu.active = true;
+  syncChrome();
+  const res = await fetchSurvivalMap({ difficulty: 1 });
+  survivalStarting = false;
+  menu.loadingMessage = null;
+  if (!menu.active) {
+    syncChrome();
+    return;
+  }
+  menu.active = false;
+  overlayActive = false;
+  paused = false;
+  held.length = 0;
+  fire = false;
+  survivalNextPromise = null;
+  game.drainEvents();
+  game.start(players, { survival: true, map: res.rows });
+  syncChrome();
+  prefetchNextSurvival(2);
+}
+
+function onNeedSurvivalMap() {
+  if (menu.active || game.playMode !== "survival") return;
+  const nextStage = game.stage + 2;
+  const promise = survivalNextPromise || fetchSurvivalMap({ difficulty: Math.min(10, nextStage) }).then((res) => res.rows);
+  survivalNextPromise = null;
+  promise.then((rows) => {
+    if (menu.active || game.playMode !== "survival" || game.state !== "stageclear") return;
+    if (Array.isArray(rows)) {
+      game.setNextSurvivalMap(rows);
+      prefetchNextSurvival(Math.min(10, nextStage + 1));
+    }
+  });
 }
 
 function showMenu() {
   overlayActive = false;
+  menu.loadingMessage = null;
   menu.showMain();
+  survivalNextPromise = null;
+  survivalStarting = false;
   paused = false;
   held.length = 0;
   fire = false;
@@ -159,6 +216,7 @@ window.addEventListener("keydown", (e) => {
     return;
   }
   if (menu.active) {
+    if (menu.loadingMessage) return;
     if (e.code === "ArrowUp" || e.code === "KeyW") {
       menu.move(-1);
       e.preventDefault();
@@ -227,6 +285,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 canvas.addEventListener("pointerdown", (e) => {
+  if (menu.loadingMessage) return;
   if (menu.active || overlayActive) {
     const rect = canvas.getBoundingClientRect();
     const scaleX = W / rect.width;
@@ -302,6 +361,7 @@ function frame(now) {
     if (!paused) game.update(dt, { dir: currentDir(), fire });
     checkRun(game);
     for (const ev of game.drainEvents()) {
+      if (ev.type === "needmap") onNeedSurvivalMap();
       audio.handle(ev);
       fx.handle(ev);
       haptics.handle(ev);

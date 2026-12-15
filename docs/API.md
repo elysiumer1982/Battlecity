@@ -26,8 +26,9 @@ Tokens are random 32 bytes, stored as SHA-256 hashes in `bc_tokens`, and expire 
 | POST | `/login` | no | `{"username":"...","password":"..."}` | `200` same as register |
 | POST | `/logout` | yes | - | `200 {"ok":true}` |
 | GET | `/me` | yes | - | `200 {"user":{"id":1,"username":"..."}}` |
-| POST | `/scores` | yes | `{"score":1200,"stage":2,"kills":9,"result":"gameover"}` | `201 {"id":1,"rank":1,"username":"..."}` |
-| GET | `/scores` | no | `?limit=10` (1-50) | `200 {"scores":[{"username":"...","score":1200,"stage":2,"kills":9,"result":"gameover","created_at":"..."}]}` |
+| POST | `/scores` | yes | `{"score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign"}` | `201 {"id":1,"rank":1,"username":"..."}` |
+| GET | `/scores` | no | `?limit=10` (1-50) | `200 {"scores":[{"username":"...","score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign","created_at":"..."}]}` |
+| POST | `/maps/survival` | no | `{"theme":"...","difficulty":1}` (both optional) | `200 {"ok":true,"rows":["...13 rows..."],"meta":{"source":"ai|fallback","model":"...","theme":"...","seed":123,"attempts":1,"stats":{...}}}` |
 
 ## Validation
 
@@ -39,19 +40,40 @@ Registration:
 
 Score:
 
-- `score`: integer `0..24000` (3 stages x 20 enemies x 400 points)
-- `stage`: integer `1..3`
-- `kills`: integer `0..60`
-- `result`: `gameover` or `victory`
-- `score <= kills * 400`
-- `kills` cannot exceed the cumulative stage limit (`stage 1: 20`, `stage 2: 40`, `stage 3: 60`)
-- `victory` requires stage 3 and 60 kills
+- optional `mode`: `campaign` (default) or `survival`
+- shared: `score` non-negative integer, `stage` and `kills` integers, `result` = `gameover` or `victory`,
+  `score <= kills * 400`
+- campaign: `score <= 24000`, `stage 1..3`, `kills <= 60`, kills fit the cumulative stage limit
+  (`stage 1: 20`, `stage 2: 40`, `stage 3: 60`), `victory` requires stage 3 and 60 kills
+- survival: `score <= 2040000`, `stage 1..255`, `kills <= 5100`, `kills <= stage * 20`,
+  `result` must be `gameover` (survival is endless, there is no victory)
 
 Leaderboard:
 
 - one row per player: the best run, earliest run wins a tie
 - sorted by score descending
 - `limit` is clamped to 1-50
+- rows include `mode` so the UI can show `S<stage>` for campaign and `SV<stage>` for survival
+
+## Survival maps and MCP
+
+`POST /maps/survival` generates a random 13x13 survival map with the configured LLM
+(`map_ai` in `api/config.php`: OpenAI-compatible URL, key, model — `glm-5.3-flash` via OpenCode Go
+by default, `thinking: disabled`). The generated map is repaired/validated strictly (fixed base
+rows, spawn cells, tile counts, reachability from every spawn, open area around spawns); invalid
+model output is retried with validation feedback and finally replaced by a procedural fallback
+map, so the endpoint always returns a playable map (`meta.source` = `ai` or `fallback`). The
+endpoint is throttled per IP to 20 requests per minute.
+
+The same generator is exposed as a stateless MCP endpoint at `api/mcp.php`
+(Streamable HTTP JSON-RPC 2.0, `Authorization: Bearer <mcp.token>`):
+
+- `create_survival_map {theme?, difficulty?}` → `{rows, meta}`
+- `validate_survival_map {rows}` → `{valid, errors, stats}`
+- `get_map_prompt {}` → system/spec prompts, theme list, example user prompt
+
+Methods: `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`.
+See `docs/MAPS.md` for the prompt and validation rules.
 
 ## Deployment notes
 
