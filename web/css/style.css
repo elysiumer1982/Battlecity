@@ -66,19 +66,24 @@ main {
 .dpad [data-dir="1"] { grid-area: 2 / 3; }
 .dpad [data-dir="2"] { grid-area: 3 / 2; }
 
-#exit {
-  display: block;
-  margin: 0 auto 8px;
+#gamebar {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+
+#gamebar[hidden] {
+  display: none;
+}
+
+#gamebar button {
   padding: 6px 14px;
   font-size: 13px;
   font-weight: 600;
   background: #1c2a36;
   color: #cfd8dc;
   border-radius: 8px;
-}
-
-#exit[hidden] {
-  display: none;
 }
 
 /* The menu is the hub: login and the leaderboard live there, not on the play screen. */

@@ -19,9 +19,13 @@ window.battleCity = game;
 
 const touch = document.getElementById("touch");
 const exitBtn = document.getElementById("exit");
+const helpBtn = document.getElementById("help");
+const pauseBtn = document.getElementById("pause");
+const gameBar = document.getElementById("gamebar");
 const coarse = window.matchMedia("(pointer: coarse)").matches;
 
 let paused = false;
+let overlayActive = false; // Help opened from the game: pauses updates and returns to the game
 let fire = false;
 const held = [];
 const KEYS = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
@@ -46,15 +50,21 @@ function isOver() {
 // Keeps the page chrome in step with the canvas screen: on the menu the D-pad and
 // EXIT are hidden and account/leaderboard are shown; in a game the controls and
 // EXIT appear and the account/leaderboard/keys are hidden by CSS.
+function syncPauseButton() {
+  if (pauseBtn) pauseBtn.textContent = paused ? "RESUME" : "PAUSE";
+}
+
 function syncChrome() {
   document.body.classList.toggle("in-menu", menu.active);
   document.body.classList.toggle("in-game", !menu.active);
-  touch.hidden = !coarse || menu.active;
-  if (exitBtn) exitBtn.hidden = menu.active;
+  touch.hidden = !coarse || menu.active || overlayActive;
+  if (gameBar) gameBar.hidden = menu.active;
+  syncPauseButton();
 }
 
 function startGame(mode) {
   menu.active = false;
+  overlayActive = false;
   paused = false;
   held.length = 0;
   fire = false;
@@ -64,6 +74,7 @@ function startGame(mode) {
 }
 
 function showMenu() {
+  overlayActive = false;
   menu.showMain();
   paused = false;
   held.length = 0;
@@ -71,6 +82,29 @@ function showMenu() {
   haptics.stop();
   audio.setEngine(false);
   game.drainEvents();
+  syncChrome();
+}
+
+// Help opened from the play screen: the game keeps its state but stops updating
+// until Help is closed, then it resumes exactly where it was.
+function openHelpFromGame() {
+  if (menu.active || overlayActive) return;
+  overlayActive = true;
+  menu.screen = "help";
+  menu.helpPage = 0;
+  held.length = 0;
+  fire = false;
+  haptics.stop();
+  audio.setEngine(false);
+  syncChrome();
+}
+
+function closeHelpOverlay() {
+  if (!overlayActive) return;
+  overlayActive = false;
+  menu.showMain(false);
+  held.length = 0;
+  fire = false;
   syncChrome();
 }
 
@@ -85,7 +119,11 @@ function restart() {
 
 function setPaused(next) {
   paused = next;
-  if (paused) haptics.stop();
+  if (paused) {
+    haptics.stop();
+    audio.setEngine(false);
+  }
+  syncPauseButton();
 }
 
 // Browsers only allow audio after a user gesture, so the first input starts the AudioContext.
@@ -97,6 +135,23 @@ function typingInField(e) {
 window.addEventListener("keydown", (e) => {
   audio.unlock();
   if (typingInField(e)) return;
+  if (overlayActive) {
+    if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "ArrowLeft" || e.code === "KeyA") {
+      menu.move(-1);
+      e.preventDefault();
+    } else if (e.code === "ArrowDown" || e.code === "KeyS" || e.code === "ArrowRight" || e.code === "KeyD") {
+      menu.move(1);
+      e.preventDefault();
+    } else if (e.code === "Enter" || e.code === "Space" || e.code === "KeyJ" || e.code === "Escape") {
+      closeHelpOverlay();
+      e.preventDefault();
+    } else if (e.code === "KeyM") {
+      audio.toggleMute();
+    } else if (e.code === "KeyV") {
+      haptics.toggle();
+    }
+    return;
+  }
   if (menu.active) {
     if (e.code === "ArrowUp" || e.code === "KeyW") {
       menu.move(-1);
@@ -166,13 +221,14 @@ document.addEventListener("visibilitychange", () => {
 });
 
 canvas.addEventListener("pointerdown", (e) => {
-  if (menu.active) {
+  if (menu.active || overlayActive) {
     const rect = canvas.getBoundingClientRect();
     const scaleX = W / rect.width;
     const scaleY = H / rect.height;
     const x = (e.clientX - rect.left) * scaleX;
     const y = (e.clientY - rect.top) * scaleY;
     const mode = menu.tap(x, y);
+    if (overlayActive && menu.screen !== "help") closeHelpOverlay();
     if (mode) startGame(mode);
     return;
   }
@@ -185,12 +241,24 @@ if (exitBtn) {
   });
 }
 
+if (helpBtn) {
+  helpBtn.addEventListener("click", openHelpFromGame);
+}
+
+if (pauseBtn) {
+  pauseBtn.addEventListener("click", () => {
+    if (menu.active || overlayActive || isOver()) return;
+    setPaused(!paused);
+    pauseBtn.blur();
+  });
+}
+
 for (const btn of document.querySelectorAll("[data-dir]")) {
   const dir = Number(btn.dataset.dir);
   btn.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     btn.setPointerCapture(e.pointerId);
-    if (menu.active) return;
+    if (menu.active || overlayActive) return;
     press(dir);
   });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
@@ -202,7 +270,7 @@ const fireBtn = document.querySelector("[data-fire]");
 fireBtn.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   fireBtn.setPointerCapture(e.pointerId);
-  if (menu.active) return;
+  if (menu.active || overlayActive) return;
   fire = true;
 });
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
@@ -222,7 +290,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (menu.active) {
+  if (menu.active || overlayActive) {
     menu.draw(ctx, now / 1000);
   } else {
     if (!paused) game.update(dt, { dir: currentDir(), fire });
