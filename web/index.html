@@ -4,11 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BattleCity</title>
-  <link rel="stylesheet" href="css/style.css?v=0.6.3">
+  <link rel="stylesheet" href="css/style.css?v=0.6.4">
 </head>
 <body class="in-menu">
   <main>
-    <button id="exit" type="button" hidden>&#9664; EXIT</button>
+    <div id="gamebar" hidden>
+      <button id="exit" type="button">&#9664; EXIT</button>
+      <button id="pause" type="button">PAUSE</button>
+      <button id="help" type="button">HELP</button>
+    </div>
     <canvas id="screen" width="256" height="240" aria-label="BattleCity game"></canvas>
     <div id="touch" hidden>
       <div class="dpad">
@@ -39,6 +43,6 @@
     </section>
   </main>
   <script src="config.js"></script>
-  <script type="module" src="js/main.js?v=0.6.3"></script>
+  <script type="module" src="js/main.js?v=0.6.4"></script>
 </body>
 </html>

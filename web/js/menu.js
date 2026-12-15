@@ -69,9 +69,9 @@ export class Menu {
     return false;
   }
 
-  // Resets the menu to the main list (used when leaving a game).
-  showMain() {
-    this.active = true;
+  // Resets the menu to the main list (used when leaving a game or closing Help).
+  showMain(active = true) {
+    this.active = active;
     this.screen = "main";
     this.index = 0;
     this.helpPage = 0;
@@ -154,7 +154,7 @@ export class Menu {
       ctx.textAlign = "left";
       if (this.helpPage === 0) {
         HELP.powerups.forEach((p, i) => {
-          const y = 108 + i * 19;
+          const y = 104 + i * 18;
           ctx.fillStyle = POWER_STYLE[p.kind][0];
           ctx.fillRect(24, y, 12, 12);
           ctx.fillStyle = "#102a43";
@@ -167,7 +167,7 @@ export class Menu {
         });
       } else {
         HELP.enemies.forEach((e, i) => {
-          const y = 114 + i * 26;
+          const y = 110 + i * 24;
           const sprite = tankSprite(e.kind, 1, 0, 0, e.kind === "armor" ? 4 : 1);
           ctx.drawImage(sprite, 24, y - 2);
 
@@ -180,17 +180,14 @@ export class Menu {
       ctx.fillStyle = "#78909c";
       ctx.font = "8px monospace";
       ctx.textAlign = "center";
-      ctx.fillText("LEFT/RIGHT: PAGE", 128, 198);
+      ctx.fillText("LEFT/RIGHT: PAGE  /  ENTER/ESC: BACK", 128, 190);
 
-      // Visible back button for touch screens.
-      ctx.fillStyle = "#16232e";
-      ctx.fillRect(88, 208, 80, 20);
-      ctx.strokeStyle = "#2c3e50";
-      ctx.lineWidth = 1;
-      ctx.strokeRect(88.5, 208.5, 79, 19);
+      // Same plain BACK row as the Options screen (yellow label + tank cursor).
+      ctx.drawImage(tankSprite("player", 1, Math.floor(t * 8) % 2, 0), 22, 204);
       ctx.fillStyle = "#f2c94c";
       ctx.font = "bold 10px monospace";
-      ctx.fillText("BACK", 128, 212);
+      ctx.textAlign = "center";
+      ctx.fillText("BACK", 128, 206);
     }
   }
 
@@ -212,8 +209,9 @@ export class Menu {
         }
       }
     } else {
-      if (y >= 202) {
-        return this.back();
+      if (y >= 198) {
+        this.back();
+        return null; // stay on the current screen unless the caller leaves help
       }
       this.move(1);
     }
