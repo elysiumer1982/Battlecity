@@ -36,7 +36,8 @@ installing `v0.5.0` or newer; after that updates keep your setup.
 Gameplay rules: brick walls break, steel needs the Star upgrade, water stops tanks, bushes hide
 tanks. On **ice** every tank — the player, the AI ally and the enemies — keeps gliding in its
 travel direction for a moment after the input stops or turns away, so stopping and turning take a
-beat longer on ice tiles.
+beat longer on ice tiles. Shells from opposing sides cancel each other out when they meet in
+flight (player/ally shells vs enemy shells); same-side shells pass through each other.
 
 Menu: `Up/Down` select, `Enter/Space` confirm, tap or click an item; in Help `Left/Right` flips
 pages and `Enter/Esc` goes back; in Options `Enter` toggles the row. The menu is the hub: the

@@ -121,6 +121,15 @@ Validation
 - normal ground is unchanged: releasing the direction stops the tank immediately (verified: 0 px
   drift), ice glide is ~9.9 px after release
 
+## M9 — shell-versus-shell cancellation
+
+- opposing bullets that meet annihilate each other: player/ally shells against enemy shells, and
+  the same in reverse; a small metallic spark and ping mark the clash
+- swept collision boxes cover each shell's movement during the frame so fast shells cannot pass
+  through each other; same-team shells ignore each other
+- CI: Gradle dependency cache, repository retry/backoff flags and Google's Maven Central mirror
+  (`maven-central.storage-download.googleapis.com`) to ride out Maven Central 429s
+
 ## Current status
 
 - M1: done. Web client with 3 stages, 3 enemy types, 5 power-ups, lives and touch controls.
@@ -168,3 +177,6 @@ Validation
 - M8: done. Ice inertia for player, AI ally and enemies (0.32 s glide, turn deferred while
   sliding); verified with a Node simulation (glide ~9.9 px, zero drift on normal ground, 411
   slide frames across player/ally/enemies on level 3, no NaN positions). Shipped in `v0.6.1`.
+- M9: done. Opposing shells cancel on contact (swept boxes, spark + ping), same-team shells pass
+  through; verified head-on, perpendicular, fast-bullet, ally-vs-enemy and same-team cases in
+  Node. Shipped in `v0.6.1`.
