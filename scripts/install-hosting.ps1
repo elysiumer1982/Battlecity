@@ -77,10 +77,12 @@ function Build-ConfigPhp($cfg, [string]$publicUrl) {
   $mcpToken = if ($cfg.ContainsKey('MCP_TOKEN')) { [string]$cfg['MCP_TOKEN'] } else { '' }
   $get = { param($k, $d) if ($cfg.ContainsKey($k) -and $cfg[$k]) { [string]$cfg[$k] } else { $d } }
   $providerSpecs = @(
-    @{ Name = 'gemini'; Url = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'; Key = (& $get 'GEMINI_API_KEY' ''); Model = (& $get 'GEMINI_MODEL' 'gemini-2.5-flash-lite'); Timeout = 40; MaxTokens = 1500; Headers = @{}; DisableThinking = $false },
+    @{ Name = 'gemini'; Url = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'; Key = (& $get 'GEMINI_API_KEY' ''); Model = (& $get 'GEMINI_MODEL' 'gemini-3.5-flash-lite'); Timeout = 40; MaxTokens = 1500; Headers = @{}; DisableThinking = $false },
     @{ Name = 'openrouter-glm'; Url = 'https://openrouter.ai/api/v1/chat/completions'; Key = (& $get 'OPENROUTER_API_KEY' ''); Model = (& $get 'OPENROUTER_MODEL' 'z-ai/glm-5.3:free'); Timeout = 60; MaxTokens = 2500; Headers = @{ 'X-Title' = 'BattleCity' }; DisableThinking = $false },
     @{ Name = 'groq'; Url = 'https://api.groq.com/openai/v1/chat/completions'; Key = (& $get 'GROQ_API_KEY' ''); Model = (& $get 'GROQ_MODEL' 'llama-3.3-70b-versatile'); Timeout = 30; MaxTokens = 1500; Headers = @{}; DisableThinking = $false },
-    @{ Name = 'cerebras'; Url = 'https://api.cerebras.ai/v1/chat/completions'; Key = (& $get 'CEREBRAS_API_KEY' ''); Model = (& $get 'CEREBRAS_MODEL' 'gpt-oss-120b'); Timeout = 40; MaxTokens = 2500; Headers = @{}; DisableThinking = $false }
+    @{ Name = 'cerebras'; Url = 'https://api.cerebras.ai/v1/chat/completions'; Key = (& $get 'CEREBRAS_API_KEY' ''); Model = (& $get 'CEREBRAS_MODEL' 'gpt-oss-120b'); Timeout = 40; MaxTokens = 2500; Headers = @{}; DisableThinking = $false },
+    @{ Name = 'mistral'; Url = 'https://api.mistral.ai/v1/chat/completions'; Key = (& $get 'MISTRAL_API_KEY' ''); Model = (& $get 'MISTRAL_MODEL' 'mistral-small-latest'); Timeout = 40; MaxTokens = 1500; Headers = @{}; DisableThinking = $false },
+    @{ Name = 'sambanova'; Url = 'https://api.sambanova.ai/v1/chat/completions'; Key = (& $get 'SAMBANOVA_API_KEY' ''); Model = (& $get 'SAMBANOVA_MODEL' 'GLM-5.3'); Timeout = 50; MaxTokens = 1400; Headers = @{}; DisableThinking = $true }
   )
   $customKey = & $get 'MAP_AI_KEY' ''
   if ($customKey) {
@@ -206,6 +208,10 @@ $builderCfg = @{
   GROQ_MODEL = $cfg['GROQ_MODEL']
   CEREBRAS_API_KEY = $cfg['CEREBRAS_API_KEY']
   CEREBRAS_MODEL = $cfg['CEREBRAS_MODEL']
+  MISTRAL_API_KEY = $cfg['MISTRAL_API_KEY']
+  MISTRAL_MODEL = $cfg['MISTRAL_MODEL']
+  SAMBANOVA_API_KEY = $cfg['SAMBANOVA_API_KEY']
+  SAMBANOVA_MODEL = $cfg['SAMBANOVA_MODEL']
   MAP_AI_URL = $cfg['MAP_AI_URL']
   MAP_AI_KEY = $cfg['MAP_AI_KEY']
   MAP_AI_MODEL = $cfg['MAP_AI_MODEL']
