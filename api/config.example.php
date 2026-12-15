@@ -11,14 +11,52 @@ return [
     'token_days' => 30,
     // origins allowed to call the API from another origin (Android WebView, other hosts)
     'cors_origins' => ['http://localhost:8090', 'https://localhost', 'capacitor://localhost'],
-    // Survival map generator: any OpenAI-compatible chat-completions endpoint.
-    // Empty key/url disables the AI call and the server uses its procedural fallback map.
+    // Survival map generator: ordered list of OpenAI-compatible providers (failover in order;
+    // entries with an empty key are skipped). Leave every key empty to use the procedural fallback.
     'map_ai' => [
-        'url' => 'https://opencode.ai/inference/go/openai/v1/chat/completions',
-        'key' => '',
-        'model' => 'glm-5.3-flash',
-        'timeout' => 60,
-        'attempts' => 2,
+        'providers' => [
+            [
+                'name' => 'gemini',
+                'url' => 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+                'key' => '',
+                'model' => 'gemini-2.5-flash-lite',
+                'timeout' => 40,
+                'attempts' => 2,
+                'max_tokens' => 1500,
+                'temperature' => 0.9,
+            ],
+            [
+                'name' => 'openrouter-glm',
+                'url' => 'https://openrouter.ai/api/v1/chat/completions',
+                'key' => '',
+                'model' => 'z-ai/glm-5.3:free',
+                'timeout' => 60,
+                'attempts' => 2,
+                'max_tokens' => 2500,
+                'temperature' => 0.9,
+                'headers' => ['X-Title' => 'BattleCity'],
+            ],
+            [
+                'name' => 'groq',
+                'url' => 'https://api.groq.com/openai/v1/chat/completions',
+                'key' => '',
+                'model' => 'llama-3.3-70b-versatile',
+                'timeout' => 30,
+                'attempts' => 2,
+                'max_tokens' => 1500,
+                'temperature' => 0.9,
+            ],
+            [
+                'name' => 'cerebras',
+                'url' => 'https://api.cerebras.ai/v1/chat/completions',
+                'key' => '',
+                'model' => 'gpt-oss-120b',
+                'timeout' => 40,
+                'attempts' => 2,
+                'max_tokens' => 2500,
+                'temperature' => 0.9,
+            ],
+        ],
     ],
     // Bearer token for the survival-map MCP endpoint (api/mcp.php). Empty disables MCP.
     'mcp' => [

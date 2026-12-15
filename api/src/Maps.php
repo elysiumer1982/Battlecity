@@ -223,23 +223,65 @@ function survival_extract_rows(string $content): ?array
     return null;
 }
 
-function survival_ai_config(): array
+/**
+ * Normalizes the map_ai configuration into an ordered list of usable providers.
+ * Supports the new list form:
+ *   'map_ai' => ['providers' => [['name'=>'gemini','url'=>...,'key'=>...,'model'=>...], ...]]
+ * and the legacy single-provider form ('url'/'key'/'model' directly under map_ai).
+ * Entries with an empty url/key/model are skipped, so a config can list free providers
+ * with empty keys and add them later without touching code.
+ */
+function survival_ai_providers(): array
 {
     $cfg = app_config();
-    $ai = $cfg['map_ai'] ?? [];
-    return [
-        'url' => trim((string)($ai['url'] ?? '')),
-        'key' => trim((string)($ai['key'] ?? '')),
-        'model' => trim((string)($ai['model'] ?? '')),
-        'timeout' => max(10, (int)($ai['timeout'] ?? 60)),
-        'attempts' => max(1, min(3, (int)($ai['attempts'] ?? 2))),
-    ];
+    $ai = is_array($cfg['map_ai'] ?? null) ? $cfg['map_ai'] : [];
+    $raw = [];
+    if (isset($ai['providers']) && is_array($ai['providers'])) {
+        $raw = array_values($ai['providers']);
+    }
+    if (isset($ai['url']) || isset($ai['key']) || isset($ai['model'])) {
+        $raw[] = [
+            'name' => $ai['name'] ?? 'custom',
+            'url' => $ai['url'] ?? '',
+            'key' => $ai['key'] ?? '',
+            'model' => $ai['model'] ?? '',
+            'timeout' => $ai['timeout'] ?? 60,
+            'attempts' => $ai['attempts'] ?? 2,
+            'max_tokens' => 1400,
+        ];
+    }
+    $out = [];
+    foreach ($raw as $i => $p) {
+        if (!is_array($p)) continue;
+        $url = trim((string)($p['url'] ?? ''));
+        $key = trim((string)($p['key'] ?? ''));
+        $model = trim((string)($p['model'] ?? ''));
+        if ($url === '' || $key === '' || $model === '') continue;
+        $name = trim((string)($p['name'] ?? ''));
+        if ($name === '') $name = 'provider' . ($i + 1);
+        $out[] = [
+            'name' => $name,
+            'url' => $url,
+            'key' => $key,
+            'model' => $model,
+            'timeout' => max(10, min(120, (int)($p['timeout'] ?? 45))),
+            'attempts' => max(1, min(3, (int)($p['attempts'] ?? 2))),
+            'temperature' => (float)($p['temperature'] ?? 0.9),
+            'max_tokens' => max(200, min(4000, (int)($p['max_tokens'] ?? 1500))),
+            'max_tokens_field' => (string)($p['max_tokens_field'] ?? 'max_tokens'),
+            'disable_thinking' => !empty($p['disable_thinking'])
+                || (stripos($url, 'opencode.ai') !== false && stripos($model, 'glm') !== false),
+            'body' => is_array($p['body'] ?? null) ? $p['body'] : [],
+            'headers' => is_array($p['headers'] ?? null) ? $p['headers'] : [],
+        ];
+    }
+    return $out;
 }
 
 function survival_call_ai(array $messages, array $ai): string
 {
     if ($ai['url'] === '' || $ai['key'] === '' || $ai['model'] === '') {
-        throw new RuntimeException('map_ai is not configured');
+        throw new RuntimeException('map_ai provider is not configured');
     }
     if (!function_exists('curl_init')) {
         throw new RuntimeException('curl extension is missing');
@@ -247,16 +289,30 @@ function survival_call_ai(array $messages, array $ai): string
     $payloadData = [
         'model' => $ai['model'],
         'messages' => $messages,
-        'temperature' => 0.9,
-        'max_tokens' => 1000,
+        'temperature' => $ai['temperature'],
+        $ai['max_tokens_field'] => $ai['max_tokens'],
         'stream' => false,
     ];
     // GLM-5.3-Flash is a reasoning model: without this it spends the whole token budget on
-    // hidden reasoning and returns empty content. Disable thinking for deterministic map JSON.
-    if (stripos($ai['model'], 'glm') !== false) {
+    // hidden reasoning and returns empty content. Only providers flagged for it get the field.
+    if (!empty($ai['disable_thinking'])) {
         $payloadData['thinking'] = ['type' => 'disabled'];
     }
+    foreach ($ai['body'] as $k => $v) {
+        $payloadData[$k] = $v;
+    }
     $payload = json_encode($payloadData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $headers = [
+        'Authorization: Bearer ' . $ai['key'],
+        'Content-Type: application/json',
+        'User-Agent: BattleCity-MapAI/1.0',
+    ];
+    if (stripos($ai['url'], 'opencode.ai') !== false) {
+        $headers[] = 'x-opencode-session: battlecity-map-' . bin2hex(random_bytes(8));
+    }
+    foreach ($ai['headers'] as $k => $v) {
+        $headers[] = $k . ': ' . $v;
+    }
     $ch = curl_init($ai['url']);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
@@ -264,24 +320,19 @@ function survival_call_ai(array $messages, array $ai): string
         CURLOPT_POSTFIELDS => $payload,
         CURLOPT_TIMEOUT => $ai['timeout'],
         CURLOPT_CONNECTTIMEOUT => 15,
-        CURLOPT_HTTPHEADER => [
-            'Authorization: Bearer ' . $ai['key'],
-            'Content-Type: application/json',
-            'User-Agent: BattleCity-MapAI/1.0',
-            'x-opencode-session: battlecity-map-' . bin2hex(random_bytes(8)),
-        ],
+        CURLOPT_HTTPHEADER => $headers,
     ]);
     $raw = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err = curl_error($ch);
     curl_close($ch);
     if ($raw === false || $status < 200 || $status >= 300) {
-        throw new RuntimeException("map_ai HTTP $status" . ($err !== '' ? " ($err)" : '') . ': ' . substr((string)$raw, 0, 300));
+        throw new RuntimeException("{$ai['name']} HTTP $status" . ($err !== '' ? " ($err)" : '') . ': ' . substr((string)$raw, 0, 300));
     }
     $json = json_decode((string)$raw, true);
     $content = $json['choices'][0]['message']['content'] ?? null;
     if (!is_string($content) || trim($content) === '') {
-        throw new RuntimeException('map_ai returned an empty response');
+        throw new RuntimeException("{$ai['name']} returned an empty response");
     }
     return $content;
 }
@@ -400,34 +451,39 @@ function generate_survival_map(?string $theme = null, int $difficulty = 1): arra
     $theme = ($theme !== null && trim($theme) !== '') ? trim($theme) : MAP_THEMES[random_int(0, count(MAP_THEMES) - 1)];
     $difficulty = max(1, min(10, $difficulty));
     $seed = random_int(1000, 999999);
-    $ai = survival_ai_config();
-    $messages = [
-        ['role' => 'system', 'content' => survival_map_system_prompt()],
-        ['role' => 'user', 'content' => survival_user_prompt($theme, $seed, $difficulty)],
-    ];
+    $providers = survival_ai_providers();
     $errors = [];
-    $usedAttempts = 0;
-    $configured = $ai['url'] !== '' && $ai['key'] !== '' && $ai['model'] !== '';
-    if ($configured) {
+    $tried = [];
+    $totalAttempts = 0;
+
+    foreach ($providers as $ai) {
+        $tried[] = $ai['name'];
+        $messages = [
+            ['role' => 'system', 'content' => survival_map_system_prompt()],
+            ['role' => 'user', 'content' => survival_user_prompt($theme, $seed, $difficulty)],
+        ];
         for ($i = 1; $i <= $ai['attempts']; $i++) {
-            $usedAttempts = $i;
+            $totalAttempts++;
             $content = null;
+            $apiFailed = false;
+            $feedback = '';
             try {
                 $content = survival_call_ai($messages, $ai);
                 $rows = survival_extract_rows($content);
                 if ($rows === null) {
-                    $errors[] = 'response did not contain a JSON object with rows';
+                    $errors[] = "{$ai['name']}: response did not contain a JSON object with rows";
                     $feedback = 'Your previous answer was not valid JSON in the required {"rows":[...]} shape. Return ONLY that JSON object, 13 strings of 13 characters.';
                 } else {
                     $rows = survival_repair_map($rows);
                     if ($rows === null) {
-                        $errors[] = 'map rows must be 13 strings of 13 allowed characters (. B S W T I E)';
+                        $errors[] = "{$ai['name']}: map rows must be 13 strings of 13 allowed characters (. B S W T I E)";
                         $feedback = 'Your previous map had rows that were not 13 characters or used unsupported characters. Return ONLY a corrected JSON object {"rows":[...]} with 13 strings of exactly 13 characters from . B S W T I E.';
                     } else {
                         $check = validate_survival_map($rows);
                         if ($check['valid']) {
                             return ['rows' => $rows, 'meta' => [
                                 'source' => 'ai',
+                                'provider' => $ai['name'],
                                 'model' => $ai['model'],
                                 'theme' => $theme,
                                 'seed' => $seed,
@@ -436,33 +492,38 @@ function generate_survival_map(?string $theme = null, int $difficulty = 1): arra
                                 'stats' => $check['stats'],
                             ]];
                         }
-                        $errors[] = implode('; ', $check['errors']);
+                        $errors[] = "{$ai['name']}: " . implode('; ', $check['errors']);
                         $feedback = "Your map failed the automatic validation:\n- " . implode("\n- ", $check['errors'])
                             . "\nFix every issue and return ONLY the corrected JSON object {\"rows\":[...]}.";
                     }
                 }
             } catch (Throwable $e) {
+                // Transport / HTTP errors (429 quota, 401 bad key, timeout, DNS): move to the next provider.
+                $apiFailed = true;
                 $errors[] = $e->getMessage();
-                $feedback = 'Your previous answer could not be used. Return ONLY the JSON object {"rows":[...]} for a valid map that follows the specification.';
-                error_log('battlecity map_ai: ' . $e->getMessage());
+                error_log('battlecity map_ai [' . $ai['name'] . ']: ' . $e->getMessage());
             }
-            if ($i < $ai['attempts']) {
-                $messages[] = ['role' => 'assistant', 'content' => is_string($content) ? mb_substr($content, 0, 1400) : '{}'];
-                $messages[] = ['role' => 'user', 'content' => $feedback];
+            if ($apiFailed || $i >= $ai['attempts']) {
+                break;
             }
+            $messages[] = ['role' => 'assistant', 'content' => is_string($content) ? mb_substr($content, 0, 1400) : '{}'];
+            $messages[] = ['role' => 'user', 'content' => $feedback];
         }
-    } else {
-        $errors[] = 'map_ai is not configured';
+    }
+    if (!$providers) {
+        $errors[] = 'no map_ai provider is configured';
     }
 
     $fallback = generate_survival_map_fallback($theme, $difficulty);
     $fallback['meta']['source'] = 'fallback';
-    $fallback['meta']['model'] = $configured ? $ai['model'] : null;
+    $fallback['meta']['provider'] = null;
+    $fallback['meta']['model'] = null;
     $fallback['meta']['theme'] = $theme;
     $fallback['meta']['seed'] = $seed;
     $fallback['meta']['difficulty'] = $difficulty;
-    $fallback['meta']['attempts'] = $usedAttempts;
-    $fallback['meta']['errors'] = array_slice($errors, 0, 3);
+    $fallback['meta']['attempts'] = $totalAttempts;
+    $fallback['meta']['providers_tried'] = $tried;
+    $fallback['meta']['errors'] = array_slice($errors, 0, 6);
     return $fallback;
 }
 
