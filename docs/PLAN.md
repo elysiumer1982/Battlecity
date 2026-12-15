@@ -139,6 +139,13 @@ Validation
   px), the `mipmap-anydpi-v26` adaptive-icon XMLs and the background colour
 - CI copies `android-res/.` over the freshly generated Capacitor `res/` folder before building
 
+## M11 — visible Help back button
+
+- both Help pages now draw a tappable **BACK** button under the list (88x20 box centred at the
+  bottom, highlighted in yellow); tapping it or anywhere in the bottom strip returns to the menu
+- tapping the list area still flips between the bonuses and enemy-tank pages; `Enter`/`Esc` and
+  `Left`/`Right` keep working on keyboard
+
 ## Current status
 
 - M1: done. Web client with 3 stages, 3 enemy types, 5 power-ups, lives and touch controls.
@@ -192,3 +199,5 @@ Validation
 - M10: done. Tank launcher icon (adaptive + legacy + round, all five densities) replaces the
   default Capacitor icon; `android-res/` is copied over the generated resources in CI. Shipped in
   `v0.6.2`.
+- M11: done. Help screens gained a visible BACK button for touch devices (verified by rendering
+  both pages and tapping the button in the browser). Shipped in `v0.6.3`.
