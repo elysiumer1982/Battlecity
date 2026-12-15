@@ -244,6 +244,21 @@ Validation
   until a host-reachable free key (Mistral/SambaNova) is added or the host moves to a supported
   region
 
+## M16 — Cloudflare Worker proxy for Gemini
+
+- `cloudflare-worker/` (wrangler.toml, src/index.js, README): Worker with `GET /health` and
+  `POST /v1/chat/completions` (only `gemini-*` models, `max_tokens <= 4000`, `stream: false`,
+  Bearer `PROXY_TOKEN` check, forwards to Gemini OpenAI-compatible endpoint with secret
+  `GEMINI_API_KEY`, passes through status/body)
+- `scripts/deploy-cloudflare-worker.ps1`: deploys with wrangler (`npx wrangler@4`), uploads secrets
+  via `wrangler secret bulk`, verifies health + 401 guard + a real Gemini chat call, saves
+  `worker-url.txt`/`worker-token.txt`, optionally prepends `gemini-proxy` to local and host configs
+  (with config backup) and removes `opencode-go`
+- verified locally: Worker logic unit-tested in Node (health, 401s, model allowlist, forwarded
+  payload/headers, max_tokens clamp); deploy script `-DryRun` validates prerequisites
+- deploy blocked on user providing a Cloudflare API token (`.local/cloudflare.token`) and Account
+  ID (`.local/cloudflare.account`)
+
 ## Current status
 
 - M1: done. Web client with 3 stages, 3 enemy types, 5 power-ups, lives and touch controls.
@@ -314,5 +329,10 @@ Validation
   scoring (`mode` column + validation) and offline fallback; verified with PHP/Node tests, live
   GLM generation, MCP calls and a frame-pump menu/survival browser harness. Shipped in `v0.7.0`.
 - M15: in progress. Multi-provider free map generation (Gemini -> OpenRouter GLM -> Groq ->
-  Cerebras -> optional custom) with failover and provider meta; Gemini key pending from the user
-  for live verification and host rollout.
+  Cerebras -> Mistral -> SambaNova -> optional custom) with failover and provider meta; Gemini key
+  works locally (gemini-3.5-flash-lite) but the current host's region is rejected by Gemini/
+  OpenRouter/Groq/Cerebras; host runs on opencode-go temporarily until the Cloudflare Worker proxy
+  is deployed or a host-reachable free key (Mistral/SambaNova) is added.
+- M16: in progress. Cloudflare Worker Gemini proxy code, wrangler config, docs and automated
+  deploy/configure script are ready and unit-tested; deployment waits for the user's Cloudflare API
+  token in `.local/cloudflare.token` (and optional Account ID in `.local/cloudflare.account`).
