@@ -165,20 +165,30 @@ Validation
 - respects the sound setting (muted skips and stops it), pauses/resumes with `PAUSE`/`HELP`
   overlays, and stops/resets when leaving to the menu
 
-## M13 — one-command hosting installer
+## M13 — one-command hosting installer and data migration
 
 - `scripts/install-hosting.ps1` + `scripts/install-hosting.cmd` + `deploy.env.example`:
   reads FTP/public URL/DB settings from `deploy.env` and installs web + API + schema on a fresh host
+- `scripts/hosting/install-schema.php`, `export-data.php`, `import-data.php` are committed
+  templates uploaded with a random `__TOKEN__` placeholder and deleted after use; the installer
+  bundles every `db/migrations/*.sql` file, applies only migrations missing from `bc_migrations`,
+  and auto-discovers all `web/` and `api/` files
 - uploads files atomically over FTP (`.new` then rename), generates `api/config.php` on the server
   with DB credentials and CORS origins (site origin, `https://localhost`, `capacitor://localhost`,
-  `http://localhost:8090`, plus `CORS_ORIGINS`), applies `001_init.sql` via a temporary
-  token-protected script, verifies SHA-256 of public files and `/api/health`, runs the 19-check
-  smoke test and deletes its `smoke_*` users, then removes the temporary installer in `finally`
+  `http://localhost:8090`, plus `CORS_ORIGINS`), verifies SHA-256 of public files and
+  `/api/health`, runs the 19-check smoke test and deletes its `smoke_*` users, then removes the
+  temporary installer in `finally`
+- `scripts/migrate-users.ps1` + `migrate.env.example`: exports `bc_users`, `bc_scores`, active
+  `bc_tokens` and `bc_migrations` from the old host through a temporary exporter, stores a private
+  JSON backup in `.local/`, imports on the new host in one transaction (id mapping, password hash
+  update for existing usernames, duplicate score skip, compressed POST), verifies health and top
+  scores, deletes both temporary scripts; supports `-DryRun`, `-SkipTokens`
 - optional `-UpdateApiBaseUrl` / `-ReleaseTag vX.Y.Z` update the GitHub variable and create the
-  release tag for an APK pointing at the new API; `-DryRun` validates config and prints the plan
-- verified: DryRun plan (19 files + config + installer), `php -l` on generated config/installer,
-  installer `install` and `cleanup` actions against local MariaDB (tables created, smoke users
-  deleted)
+  release tag for an APK pointing at the new API
+- `docs/HOSTING.md` documents the whole pipeline, verification checklist and the maintenance rule
+  for updating the pipeline when new features are added
+- verified: DryRun plan (19 files + config + installer), `php -l` on all templates and generated
+  files, installer `install`/`cleanup` against local MariaDB (tables created, smoke users deleted)
 
 ## Current status
 
@@ -241,6 +251,7 @@ Validation
   HTTP 200 (audio/mpeg). Shipped in `v0.6.5`; `v0.6.6` ships the same track with all metadata tags
   stripped (66 439 bytes, MPEG frames start at byte 0, no ID3v1/v2, 5.18 s duration kept).
 - M13: done. One-command hosting installer (`scripts/install-hosting.ps1` / `.cmd`,
-  `deploy.env.example`) with FTP atomic upload, server-side `config.php` generation, schema
-  migration, hash/health verification, smoke test + smoke-user cleanup, optional GitHub
-  `API_BASE_URL` update and release tag.
+  `deploy.env.example`) and user/session migration (`scripts/migrate-users.ps1`,
+  `migrate.env.example`) built on committed PHP templates in `scripts/hosting/` (all migrations
+  bundled, auto-discovery of web/api files, private `.local/` backup, transactional id-mapped
+  import), plus `docs/HOSTING.md` as the pipeline source of truth with the maintenance rule.

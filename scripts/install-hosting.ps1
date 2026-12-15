@@ -94,36 +94,16 @@ $corsLines
 }
 
 function Build-InstallerPhp([string]$token) {
-  $schemaB64 = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes((Resolve-Path $schemaFile).Path))
-  return @"
-<?php
-declare(strict_types=1);
-// Temporary one-shot installer for BattleCity (uploaded by scripts/install-hosting.ps1).
-`$token = $(PhpString $token);
-if (!hash_equals(`$token, (string)(`$_GET['t'] ?? ''))) { http_response_code(403); exit('forbidden'); }
-header('Content-Type: application/json');
-try {
-    require_once __DIR__ . '/src/Db.php';
-    `$pdo = db();
-    `$action = (string)(`$_GET['action'] ?? 'install');
-    if (`$action === 'install') {
-        `$sql = base64_decode('$schemaB64');
-        foreach (array_filter(array_map('trim', explode(';', `$sql))) as `$stmt) { `$pdo->exec(`$stmt); }
-        `$pdo->exec('CREATE TABLE IF NOT EXISTS bc_migrations (name VARCHAR(100) NOT NULL PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-        `$pdo->prepare('INSERT IGNORE INTO bc_migrations (name) VALUES (?)')->execute(['001_init.sql']);
-        `$tables = `$pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
-        echo json_encode(['ok' => true, 'action' => 'install', 'tables' => `$tables]);
-    } elseif (`$action === 'cleanup') {
-        `$deleted = `$pdo->exec("DELETE FROM bc_users WHERE username LIKE 'smoke\\_%'");
-        echo json_encode(['ok' => true, 'action' => 'cleanup', 'deleted' => `$deleted]);
-    } else {
-        throw new RuntimeException('unknown action');
-    }
-} catch (Throwable `$e) {
-    http_response_code(500);
-    echo json_encode(['ok' => false, 'error' => `$e->getMessage()]);
-}
-"@
+  $templatePath = Join-Path $PSScriptRoot 'hosting\install-schema.php'
+  if (-not (Test-Path $templatePath)) { Fail "Installer template missing: $templatePath" }
+  $bundle = [ordered]@{}
+  foreach ($file in (Get-ChildItem (Join-Path $repoRoot 'db\migrations') -Filter *.sql | Sort-Object Name)) {
+    $bundle[$file.Name] = [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($file.FullName))
+  }
+  if ($bundle.Count -eq 0) { Fail 'No migrations found in db\migrations' }
+  $bundleB64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes(($bundle | ConvertTo-Json -Compress)))
+  $template = [System.IO.File]::ReadAllText($templatePath)
+  return $template.Replace('__TOKEN__', $token).Replace('__MIGRATIONS_B64__', $bundleB64)
 }
 
 function Invoke-WithRetry([scriptblock]$action, [string]$what, [int]$attempts = 5) {
@@ -171,10 +151,12 @@ $dbSettings = @{
 }
 
 # --- payload -----------------------------------------------------------------
-$webFiles = Get-ChildItem $webDir -Recurse -File | ForEach-Object {
+$webFiles = Get-ChildItem $webDir -Recurse -File -Force | Where-Object { $_.Name -notmatch '^\.DS_Store$' } | ForEach-Object {
   $_.FullName.Substring($webDir.Length + 1).Replace('\', '/')
 }
-$apiFiles = @('api/index.php', 'api/.htaccess', 'api/src/Db.php')
+$apiFiles = Get-ChildItem $apiDir -Recurse -File -Force | Where-Object { $_.Name -notin @('config.php', 'config.example.php', 'migrate.php') } | ForEach-Object {
+  'api/' + $_.FullName.Substring($apiDir.Length + 1).Replace('\', '/')
+}
 $allUploads = @()
 foreach ($rel in $webFiles) { $allUploads += @{ Rel = $rel; Source = (Join-Path $webDir ($rel -replace '/', '\')); Public = ($rel -notmatch '(^|/)\.') } }
 foreach ($rel in $apiFiles) {
