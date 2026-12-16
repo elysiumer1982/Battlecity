@@ -256,8 +256,16 @@ Validation
   (with config backup) and removes `opencode-go`
 - verified locally: Worker logic unit-tested in Node (health, 401s, model allowlist, forwarded
   payload/headers, max_tokens clamp); deploy script `-DryRun` validates prerequisites
-- deploy blocked on user providing a Cloudflare API token (`.local/cloudflare.token`) and Account
-  ID (`.local/cloudflare.account`)
+- deployed with the user's Cloudflare token: Worker at
+  `https://battlecity-gemini-proxy.elysiumer.workers.dev`, secrets `GEMINI_API_KEY` and
+  `PROXY_TOKEN` set; `/health` ok, unauthenticated POST 401, real Gemini reply "ok"
+- `-UpdateHostConfig -RemoveGoProvider` run: temp-installer upload fixed to atomic `.new`+rename
+  (direct STOR of new PHP files was rejected/403 by the host), local and host configs now start
+  with `gemini-proxy` (url + token + gemini-3.5-flash-lite); host also keeps direct `gemini` and
+  empty free-provider placeholders; `opencode-go` removed from both configs
+- live host: 5 of 6 test maps returned `source=ai provider=gemini-proxy attempts=1..2` in 1.4-9.9 s
+  (including MCP `create_survival_map`), one returned the procedural fallback after 2 invalid
+  Gemini outputs; `/api/health` still ok; backup of the previous host config saved in `.local/`
 
 ## Current status
 
@@ -328,11 +336,13 @@ Validation
   validated survival maps (`POST /api/maps/survival`), map MCP server (`api/mcp.php`), survival
   scoring (`mode` column + validation) and offline fallback; verified with PHP/Node tests, live
   GLM generation, MCP calls and a frame-pump menu/survival browser harness. Shipped in `v0.7.0`.
-- M15: in progress. Multi-provider free map generation (Gemini -> OpenRouter GLM -> Groq ->
-  Cerebras -> Mistral -> SambaNova -> optional custom) with failover and provider meta; Gemini key
-  works locally (gemini-3.5-flash-lite) but the current host's region is rejected by Gemini/
-  OpenRouter/Groq/Cerebras; host runs on opencode-go temporarily until the Cloudflare Worker proxy
-  is deployed or a host-reachable free key (Mistral/SambaNova) is added.
-- M16: in progress. Cloudflare Worker Gemini proxy code, wrangler config, docs and automated
-  deploy/configure script are ready and unit-tested; deployment waits for the user's Cloudflare API
-  token in `.local/cloudflare.token` (and optional Account ID in `.local/cloudflare.account`).
+- M15: done. Multi-provider free map generation (Gemini -> OpenRouter GLM -> Groq -> Cerebras ->
+  Mistral -> SambaNova -> optional custom) with failover and provider meta; direct Gemini works
+  locally (gemini-3.5-flash-lite) but the current host region is rejected by Gemini/OpenRouter/
+  Groq/Cerebras; current host serves Gemini through the Cloudflare Worker proxy, other free
+  provider keys remain optional placeholders.
+- M16: done. Cloudflare Worker Gemini proxy deployed at
+  `https://battlecity-gemini-proxy.elysiumer.workers.dev` with `GEMINI_API_KEY`/`PROXY_TOKEN`
+  secrets and verified end-to-end; `gemini-proxy` is the first provider in both local and host
+  configs, `opencode-go` removed, and live host/MCP survival maps come from Gemini via the Worker
+  (procedural fallback covers rare invalid outputs).
