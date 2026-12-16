@@ -10,7 +10,7 @@ const OY = 16;
 const C = {
   brick: "#b5532a", brickDark: "#5e2409", steel: "#aab5c0", steelLight: "#dfe7ef", steelDark: "#5d6873",
   water: "#1f4fa0", waterLight: "#6fa6e8", ice: "#d6f0fb", bush: "#2f8a3c", bushDark: "#174d20",
-  hud: "#ffffff", enemyIcon: "#9b9b9b", player: "#f2c94c",
+  hud: "#ffffff", player: "#f2c94c",
 };
 const POWER_STYLE = {
   star: ["#ffd54f", "S"], helmet: ["#4dd0e1", "H"], clock: ["#ffffff", "C"],
@@ -153,9 +153,18 @@ function drawPowerup(ctx, pu, t) {
 function drawHud(ctx, game, muted) {
   text(ctx, `SCORE ${String(game.score).padStart(6, "0")}`, 4, 4);
   const remaining = game.remainingEnemies;
-  const enemyIcon = tankSprite("basic", 0, 0);
-  for (let i = 0; i < remaining; i++) {
-    ctx.drawImage(enemyIcon, 227 + (i % 2) * 12, 22 + Math.floor(i / 2) * 11, 10, 10);
+  const counts = game.remainingByType || { basic: remaining, fast: 0, armor: 0 };
+  const icons = {
+    basic: tankSprite("basic", 0, 0),
+    fast: tankSprite("fast", 0, 0),
+    armor: tankSprite("armor", 0, 0),
+  };
+  const order = [];
+  for (const type of ["basic", "fast", "armor"]) {
+    for (let i = 0; i < (counts[type] || 0); i++) order.push(type);
+  }
+  for (let i = 0; i < order.length; i++) {
+    ctx.drawImage(icons[order[i]], 227 + (i % 2) * 12, 22 + Math.floor(i / 2) * 11, 10, 10);
   }
   ctx.drawImage(tankSprite("player", 0, 0, 0), 228, 144, 8, 8);
   text(ctx, `x${Math.max(0, game.lives)}`, 239, 148);

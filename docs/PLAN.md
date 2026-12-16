@@ -367,3 +367,10 @@ Validation
 - M19: done. Remaining-enemy counter in the right HUD (2-column grid above the player lives
   icon) now draws small gray tank sprites (`tankSprite("basic", 0, 0)` at 10x10) instead of flat 5x5
   squares, keeping 20 slots aligned above the player/ally counters. Shipped in `v0.9.1`.
+- M20: done. Distinct non-color silhouettes for enemy tanks: Basic keeps the classic hull;
+  Fast has slim 2px tracks with a long thin 2px barrel and wedge front; Armor has heavy 4px
+  tracks, wide blocky turret and short thick 4px barrel. Stage start pre-rolls the 20-enemy
+  roster (same stage type mix), spawns from it, and the right HUD now draws each remaining
+  enemy as its own type icon (grouped Basic, Fast, Armor) instead of identical gray icons;
+  `remainingByType` decrements on kills (including grenades/frost-melt drownings). Shipped in
+  `v0.9.2`.
