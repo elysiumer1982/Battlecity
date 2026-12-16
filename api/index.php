@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/src/Db.php';
+require_once __DIR__ . '/src/Monitor.php';
 require_once __DIR__ . '/src/Maps.php';
 
 const MAX_SCORE = 24000;      // 3 stages x 20 enemies x 400 points (armor), with headroom checked per kill below
@@ -349,12 +350,105 @@ function handle_survival_map(): void
     $theme = isset($in['theme']) && is_string($in['theme']) ? trim($in['theme']) : null;
     $difficulty = isset($in['difficulty']) && is_int($in['difficulty']) ? $in['difficulty'] : 1;
     try {
-        $map = generate_survival_map($theme, $difficulty);
+        $map = generate_survival_map($theme, $difficulty, ['transport' => 'api']);
     } catch (Throwable $e) {
         error_log('battlecity survival map: ' . $e->getMessage());
         $map = generate_survival_map_fallback($theme, $difficulty);
     }
     send(200, ['ok' => true, 'rows' => $map['rows'], 'meta' => $map['meta']]);
+}
+
+function monitor_request_action(): string
+{
+    $action = (string)($_GET['action'] ?? $_POST['action'] ?? 'summary');
+    return strtolower(trim($action)) !== '' ? strtolower(trim($action)) : 'summary';
+}
+
+function handle_monitoring(): void
+{
+    $cfg = app_config();
+    $expected = trim((string)($cfg['monitoring']['token'] ?? ''));
+    if ($expected === '') {
+        http_response_code(404);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['ok' => false, 'error' => 'monitoring is not configured']);
+        exit;
+    }
+    if (!monitor_auth_ok($cfg)) {
+        http_response_code(401);
+        header('WWW-Authenticate: Bearer realm="battlecity-monitoring"');
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['ok' => false, 'error' => 'unauthorized']);
+        exit;
+    }
+    $action = monitor_request_action();
+    $period = isset($_GET['period']) ? (string)$_GET['period'] : (isset($_POST['period']) ? (string)$_POST['period'] : '24h');
+    $from = isset($_GET['from']) ? (string)$_GET['from'] : (isset($_POST['from']) ? (string)$_POST['from'] : null);
+    $to = isset($_GET['to']) ? (string)$_GET['to'] : (isset($_POST['to']) ? (string)$_POST['to'] : null);
+    $dryRun = !empty($_GET['dry_run']) || !empty($_POST['dry_run']);
+    $force = !empty($_GET['force']) || !empty($_POST['force']);
+
+    try {
+        if ($action === 'status') {
+            $summary = monitor_summary('24h');
+            send(200, [
+                'ok' => true,
+                'service' => 'battlecity',
+                'db_up' => true,
+                'checked_at' => gmdate('c'),
+                'last_24h' => $summary['totals'],
+                'budget' => $summary['budget'],
+                'latest_requests' => array_slice($summary['top_slowest'], 0, 3),
+                'recent_errors' => array_slice($summary['recent_errors'], 0, 3),
+            ]);
+        }
+        if ($action === 'summary') {
+            send(200, ['ok' => true] + monitor_summary($period, $from, $to));
+        }
+        if ($action === 'report') {
+            $reportPeriod = isset($_GET['period']) ? (string)$_GET['period']
+                : (isset($_POST['period']) ? (string)$_POST['period'] : 'week');
+            $report = monitor_report($reportPeriod, $from, $to, $dryRun);
+            send(200, $report);
+        }
+        if ($action === 'check_alerts') {
+            send(200, ['ok' => true] + monitor_check_alerts($dryRun, $force));
+        }
+        if ($action === 'notifications') {
+            $limit = isset($_GET['limit']) && ctype_digit((string)$_GET['limit']) ? (int)$_GET['limit'] : 20;
+            send(200, ['ok' => true, 'notifications' => monitor_notifications($limit)]);
+        }
+        if ($action === 'test_email') {
+            if ($dryRun) {
+                send(200, ['ok' => true, 'dry_run' => true, 'would_send_to' => trim((string)(app_config()['monitoring']['email']['to'] ?? ''))]);
+            }
+            $sendResult = monitor_send_email(
+                'BattleCity: тестовое письмо мониторинга',
+                "Это тестовое письмо от BattleCity Monitor.\n\n"
+                . 'Канал доставки настроен. Еженедельный отчёт отправляется по понедельникам в 09:00 UTC; '
+                . "немедленные алерты приходят при всплеске ошибок или превышении бюджета.\n\n"
+                . 'Сводка доступна через /api/monitoring?action=summary.',
+                'test'
+            );
+            send(200, ['ok' => (bool)$sendResult['ok'], 'email' => $sendResult]);
+        }
+        if ($action === 'pricing') {
+            send(200, [
+                'ok' => true,
+                'budget_usd' => monitor_config()['budget_usd'],
+                'currency' => monitor_config()['currency'],
+                'default_pricing' => monitor_config()['default_pricing'],
+                'pricing' => monitor_config()['pricing'],
+                'note' => 'Estimated cost = tokens * configured USD per 1M tokens; free/local models can be set to 0.',
+            ]);
+        }
+        send(400, ['ok' => false, 'error' => 'unknown action; use summary, status, report, check_alerts, notifications, test_email or pricing']);
+    } catch (Throwable $e) {
+        error_log('battlecity monitoring: ' . $e->getMessage());
+        send(500, ['ok' => false, 'error' => 'monitoring query failed']);
+    }
 }
 
 function route(): void
@@ -374,6 +468,8 @@ function route(): void
     $routes = [
         'GET /health' => fn() => send(200, ['ok' => true, 'db' => (bool) db()->query('SELECT 1')->fetchColumn()]),
         'GET /metrics' => 'handle_metrics',
+        'GET /monitoring' => 'handle_monitoring',
+        'POST /monitoring' => 'handle_monitoring',
         'POST /register' => 'handle_register',
         'POST /login' => 'handle_login',
         'POST /logout' => 'handle_logout',

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/Monitor.php';
+
 // Survival map generator: asks an OpenAI-compatible LLM (GLM by default) for a 13x13
 // Battle City map, validates it strictly and falls back to a local procedural map if
 // the model is unreachable or keeps returning invalid layouts.
@@ -278,7 +280,7 @@ function survival_ai_providers(): array
     return $out;
 }
 
-function survival_call_ai(array $messages, array $ai): string
+function survival_call_ai(array $messages, array $ai, array $context = []): array
 {
     if ($ai['url'] === '' || $ai['key'] === '' || $ai['model'] === '') {
         throw new RuntimeException('map_ai provider is not configured');
@@ -286,6 +288,21 @@ function survival_call_ai(array $messages, array $ai): string
     if (!function_exists('curl_init')) {
         throw new RuntimeException('curl extension is missing');
     }
+    $startedAt = microtime(true);
+    $requestGroup = (string)($context['request_group'] ?? '');
+    $transport = (string)($context['transport'] ?? 'api');
+    $attemptNo = max(1, (int)($context['attempt_no'] ?? 1));
+    $providerAttempt = max(1, (int)($context['provider_attempt'] ?? 1));
+    $isRetry = !empty($context['is_retry']);
+    $baseRecord = [
+        'request_group' => $requestGroup,
+        'transport' => $transport,
+        'provider' => (string)($ai['name'] ?? ''),
+        'model' => (string)($ai['model'] ?? ''),
+        'attempt_no' => $attemptNo,
+        'provider_attempt' => $providerAttempt,
+        'is_retry' => $isRetry,
+    ];
     $payloadData = [
         'model' => $ai['model'],
         'messages' => $messages,
@@ -324,17 +341,67 @@ function survival_call_ai(array $messages, array $ai): string
     ]);
     $raw = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $errno = curl_errno($ch);
     $err = curl_error($ch);
     curl_close($ch);
+    $durationMs = max(0, (int)round((microtime(true) - $startedAt) * 1000));
     if ($raw === false || $status < 200 || $status >= 300) {
-        throw new RuntimeException("{$ai['name']} HTTP $status" . ($err !== '' ? " ($err)" : '') . ': ' . substr((string)$raw, 0, 300));
+        $errorType = $raw === false
+            ? ($errno === CURLE_OPERATION_TIMEDOUT ? 'timeout' : 'curl')
+            : 'http';
+        $errorMessage = "{$ai['name']} HTTP $status" . ($err !== '' ? " ($err)" : '') . ': ' . substr((string)$raw, 0, 300);
+        monitor_record_model_request($baseRecord + [
+            'status' => 'error',
+            'error_type' => $errorType,
+            'error_message' => $errorMessage,
+            'http_status' => $status > 0 ? $status : null,
+            'duration_ms' => $durationMs,
+        ]);
+        throw new RuntimeException($errorMessage);
     }
     $json = json_decode((string)$raw, true);
     $content = $json['choices'][0]['message']['content'] ?? null;
+    $usage = is_array($json['usage'] ?? null) ? $json['usage'] : [];
+    $promptTokens = max(0, (int)($usage['prompt_tokens'] ?? 0));
+    $completionTokens = max(0, (int)($usage['completion_tokens'] ?? 0));
+    $totalTokens = max(0, (int)($usage['total_tokens'] ?? ($promptTokens + $completionTokens)));
+    $reasoningTokens = max(0, (int)($usage['completion_tokens_details']['reasoning_tokens'] ?? 0));
+    $finishReason = isset($json['choices'][0]['finish_reason']) && is_string($json['choices'][0]['finish_reason'])
+        ? $json['choices'][0]['finish_reason']
+        : null;
     if (!is_string($content) || trim($content) === '') {
-        throw new RuntimeException("{$ai['name']} returned an empty response");
+        $errorMessage = "{$ai['name']} returned an empty response";
+        monitor_record_model_request($baseRecord + [
+            'status' => 'error',
+            'error_type' => 'empty_response',
+            'error_message' => $errorMessage,
+            'http_status' => $status,
+            'duration_ms' => $durationMs,
+            'prompt_tokens' => $promptTokens,
+            'completion_tokens' => $completionTokens,
+            'total_tokens' => $totalTokens,
+            'reasoning_tokens' => $reasoningTokens,
+            'finish_reason' => $finishReason,
+        ]);
+        throw new RuntimeException($errorMessage);
     }
-    return $content;
+    monitor_record_model_request($baseRecord + [
+        'status' => 'ok',
+        'http_status' => $status,
+        'duration_ms' => $durationMs,
+        'prompt_tokens' => $promptTokens,
+        'completion_tokens' => $completionTokens,
+        'total_tokens' => $totalTokens,
+        'reasoning_tokens' => $reasoningTokens,
+        'finish_reason' => $finishReason,
+    ]);
+    return [
+        'content' => $content,
+        'usage' => $usage,
+        'duration_ms' => $durationMs,
+        'http_status' => $status,
+        'finish_reason' => $finishReason,
+    ];
 }
 
 function survival_theme_weights(string $theme): array
@@ -446,9 +513,14 @@ function generate_survival_map_fallback(?string $theme = null, int $difficulty =
  * Generates one survival map, preferring the configured LLM and falling back locally.
  * @return array{rows:string[],meta:array<string,mixed>}
  */
-function generate_survival_map(?string $theme = null, int $difficulty = 1): array
+function generate_survival_map(?string $theme = null, int $difficulty = 1, array $context = []): array
 {
     $startedAt = microtime(true);
+    $requestGroup = bin2hex(random_bytes(16));
+    $transport = (string)($context['transport'] ?? 'api');
+    if (!in_array($transport, ['api', 'mcp', 'cli'], true)) {
+        $transport = 'api';
+    }
     $theme = ($theme !== null && trim($theme) !== '') ? trim($theme) : MAP_THEMES[random_int(0, count(MAP_THEMES) - 1)];
     $difficulty = max(1, min(10, $difficulty));
     $seed = random_int(1000, 999999);
@@ -468,8 +540,16 @@ function generate_survival_map(?string $theme = null, int $difficulty = 1): arra
             $content = null;
             $apiFailed = false;
             $feedback = '';
+            $callContext = [
+                'request_group' => $requestGroup,
+                'transport' => $transport,
+                'attempt_no' => $totalAttempts,
+                'provider_attempt' => $i,
+                'is_retry' => $totalAttempts > 1,
+            ];
             try {
-                $content = survival_call_ai($messages, $ai);
+                $response = survival_call_ai($messages, $ai, $callContext);
+                $content = $response['content'];
                 $rows = survival_extract_rows($content);
                 if ($rows === null) {
                     $errors[] = "{$ai['name']}: response did not contain a JSON object with rows";

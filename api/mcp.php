@@ -6,6 +6,7 @@ declare(strict_types=1);
 // Tools: create_survival_map, validate_survival_map, get_map_prompt.
 
 require_once __DIR__ . '/src/Db.php';
+require_once __DIR__ . '/src/Monitor.php';
 require_once __DIR__ . '/src/Maps.php';
 
 header('Access-Control-Allow-Origin: *');
@@ -171,30 +172,47 @@ switch ($method) {
     case 'tools/call':
         $name = (string)($params['name'] ?? '');
         $args = is_array($params['arguments'] ?? null) ? $params['arguments'] : [];
+        $toolStarted = microtime(true);
+        $payload = null;
+        $isError = false;
         try {
             if ($name === 'get_map_prompt') {
-                mcp_tool_result($id, [
+                $payload = [
                     'system_prompt' => survival_map_system_prompt(),
                     'specification' => survival_map_spec(),
                     'user_prompt_example' => survival_user_prompt('river crossing with narrow bridges', 424242, 1),
                     'themes' => MAP_THEMES,
                     'output_format' => '{"rows":["...13 chars...", ... 13 rows]}',
-                ]);
+                ];
             } elseif ($name === 'validate_survival_map') {
                 $rows = $args['rows'] ?? null;
                 $result = validate_survival_map($rows);
-                mcp_tool_result($id, $result, !$result['valid']);
+                $payload = $result;
+                $isError = !$result['valid'];
             } elseif ($name === 'create_survival_map') {
                 $theme = isset($args['theme']) && is_string($args['theme']) ? trim($args['theme']) : null;
                 $difficulty = isset($args['difficulty']) && is_int($args['difficulty']) ? $args['difficulty'] : 1;
-                $map = generate_survival_map($theme, $difficulty);
-                mcp_tool_result($id, $map);
+                $payload = generate_survival_map($theme, $difficulty, ['transport' => 'mcp']);
             } else {
-                mcp_tool_result($id, ['error' => "unknown tool: $name"], true);
+                $payload = ['error' => "unknown tool: $name"];
+                $isError = true;
             }
         } catch (Throwable $e) {
-            mcp_tool_result($id, ['error' => $e->getMessage()], true);
+            $payload = ['error' => $e->getMessage()];
+            $isError = true;
         }
+        try {
+            monitor_record_tool_call(
+                $name !== '' ? $name : 'unknown',
+                !$isError,
+                max(0, (int)round((microtime(true) - $toolStarted) * 1000)),
+                $isError ? (string)($payload['error'] ?? 'tool error') : null,
+                'mcp'
+            );
+        } catch (Throwable $e) {
+            error_log('battlecity monitor tool_call: ' . $e->getMessage());
+        }
+        mcp_tool_result($id, $payload, $isError);
         break;
 
     default:

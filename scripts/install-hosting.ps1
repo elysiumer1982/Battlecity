@@ -76,6 +76,12 @@ function Build-ConfigPhp($cfg, [string]$publicUrl) {
   $corsLines = ($origins | ForEach-Object { '        ' + (PhpString $_) + ',' }) -join "`n"
   $mcpToken = if ($cfg.ContainsKey('MCP_TOKEN')) { [string]$cfg['MCP_TOKEN'] } else { '' }
   $metricsToken = if ($cfg.ContainsKey('METRICS_TOKEN')) { [string]$cfg['METRICS_TOKEN'] } else { '' }
+  $monitorToken = if ($cfg.ContainsKey('MONITOR_TOKEN')) { [string]$cfg['MONITOR_TOKEN'] } else { '' }
+  $monitorEmail = if ($cfg.ContainsKey('MONITOR_EMAIL')) { [string]$cfg['MONITOR_EMAIL'] } else { '' }
+  $monitorBudget = if ($cfg.ContainsKey('MONITOR_BUDGET_USD') -and $cfg['MONITOR_BUDGET_USD']) { [double]$cfg['MONITOR_BUDGET_USD'] } else { 60.0 }
+  $monitorBudgetPhp = $monitorBudget.ToString([System.Globalization.CultureInfo]::InvariantCulture)
+  $monitorResendKey = if ($cfg.ContainsKey('MONITOR_RESEND_KEY')) { [string]$cfg['MONITOR_RESEND_KEY'] } else { '' }
+  $monitorEmailProvider = if ($monitorResendKey) { 'relay' } else { 'auto' }
   $get = { param($k, $d) if ($cfg.ContainsKey($k) -and $cfg[$k]) { [string]$cfg[$k] } else { $d } }
   $providerSpecs = @(
     @{ Name = 'gemini'; Url = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'; Key = (& $get 'GEMINI_API_KEY' ''); Model = (& $get 'GEMINI_MODEL' 'gemini-3.5-flash-lite'); Timeout = 40; MaxTokens = 1500; Headers = @{}; DisableThinking = $false },
@@ -140,6 +146,31 @@ $corsLines
     ],
     'metrics' => [
         'token' => $(PhpString $metricsToken),
+    ],
+    'monitoring' => [
+        'token' => $(PhpString $monitorToken),
+        'budget_usd' => $monitorBudgetPhp,
+        'currency' => 'USD',
+        'timezone' => 'UTC',
+        'default_pricing' => ['prompt_per_million' => 0.0, 'completion_per_million' => 0.0],
+        'pricing' => [
+            'gemini-3.5-flash-lite' => ['prompt_per_million' => 0.10, 'completion_per_million' => 0.40],
+        ],
+        'email' => [
+            'to' => $(PhpString $monitorEmail),
+            'from' => 'BattleCity Monitor <noreply@co542363.tw1.ru>',
+            'provider' => $(PhpString $monitorEmailProvider),
+            'smtp' => ['host' => '', 'port' => 587, 'username' => '', 'password' => '', 'encryption' => 'tls', 'timeout' => 10],
+            'relay' => ['type' => 'resend', 'url' => '', 'token' => $(PhpString $monitorResendKey)],
+        ],
+        'alerts' => [
+            'enabled' => true,
+            'error_window_minutes' => 60,
+            'error_min_requests' => 2,
+            'error_rate_threshold' => 0.5,
+            'error_cooldown_minutes' => 60,
+            'budget_cooldown_minutes' => 1440,
+        ],
     ],
 ];
 "@
@@ -221,6 +252,10 @@ $builderCfg = @{
   MAP_AI_MODEL = $cfg['MAP_AI_MODEL']
   MCP_TOKEN = $cfg['MCP_TOKEN']
   METRICS_TOKEN = $cfg['METRICS_TOKEN']
+  MONITOR_TOKEN = $cfg['MONITOR_TOKEN']
+  MONITOR_EMAIL = $cfg['MONITOR_EMAIL']
+  MONITOR_BUDGET_USD = $cfg['MONITOR_BUDGET_USD']
+  MONITOR_RESEND_KEY = $cfg['MONITOR_RESEND_KEY']
 }
 
 # --- payload -----------------------------------------------------------------
