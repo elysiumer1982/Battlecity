@@ -153,9 +153,9 @@ function drawPowerup(ctx, pu, t) {
 function drawHud(ctx, game, muted) {
   text(ctx, `SCORE ${String(game.score).padStart(6, "0")}`, 4, 4);
   const remaining = game.remainingEnemies;
+  const enemyIcon = tankSprite("basic", 0, 0);
   for (let i = 0; i < remaining; i++) {
-    ctx.fillStyle = C.enemyIcon;
-    ctx.fillRect(230 + (i % 2) * 9, 22 + Math.floor(i / 2) * 9, 5, 5);
+    ctx.drawImage(enemyIcon, 227 + (i % 2) * 12, 22 + Math.floor(i / 2) * 11, 10, 10);
   }
   ctx.drawImage(tankSprite("player", 0, 0, 0), 228, 144, 8, 8);
   text(ctx, `x${Math.max(0, game.lives)}`, 239, 148);
