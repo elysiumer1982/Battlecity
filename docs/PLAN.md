@@ -391,4 +391,13 @@ Validation
   Endpoint integration scrapes it (authentication mandatory, public HTTPS, no redirects).
   `deploy.env.example`/`install-hosting.ps1`/`config.example.php`/`HOSTING.md` updated for
   `METRICS_TOKEN`. Verified locally and on the live host: 401/200, metrics parse, migration
-  applied, map run counted.
+  applied, map run counted. Grafana Cloud Metrics Endpoint scrape job confirmed live in Explore
+  (`battlecity_up 1`).
+- M23: done (docs-only, no deploy). Grafana dashboard `docs/grafana/battlecity-dashboard.json`
+  (18 panels, `${DS_PROMETHEUS}` import input, no hardcoded job label) for API/DB status,
+  users/sessions, scores by mode/24h/max, migrations, AI map runs by source/provider, fallback
+  share, generation rate, 5m average latency, attempts/errors, score submissions 24h and time
+  since last score/registration; import instructions and alert rule examples (API down, DB down,
+  scrape missing, high fallback share, high latency) in `docs/grafana/README.md`; linked from
+  README/HOSTING. JSON validated (18 panels, unique ids, all queries use `${DS_PROMETHEUS}`,
+  grid within 24 columns).

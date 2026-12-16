@@ -149,6 +149,11 @@ PHP API exposes a small Prometheus-format exporter and Grafana Cloud scrapes it:
   APK do not need rebuilding. When updating an existing host, deploy the API files atomically over
   FTP, add `metrics.token` to its config, apply pending migrations, then check:
   `GET /api/metrics` -> 401 without token, 200 + `battlecity_db_up 1` with the token.
+- Dashboard: import `docs/grafana/battlecity-dashboard.json` in Grafana (**Dashboards -> New ->
+  Import**) and pick the stack's `grafanacloud-<stack>-prom` datasource. It contains 18 panels
+  (uptime/DB, users/sessions, scores/mode/24h/max, migrations, AI map runs/fallback/latency/
+  attempts/errors, time since last score/registration). Alert rule examples and import notes are
+  in `docs/grafana/README.md`.
 
 ## Maintenance rule (future features)
 
