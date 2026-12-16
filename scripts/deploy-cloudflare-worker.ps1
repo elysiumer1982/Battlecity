@@ -33,6 +33,15 @@ $ftpEnvFile = 'D:\work\AILearning\TestProject\ftp.env'
 function Fail([string]$message) { throw $message }
 function PhpEscape([string]$value) { return $value.Replace('\', '\\').Replace("'", "\'") }
 function Read-Text([string]$path) { if (Test-Path $path) { return (Get-Content $path -Raw).Trim() } return '' }
+function Invoke-Native([string]$exe, [string[]]$arguments) {
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    $out = & $exe @arguments 2>&1 | Out-String
+    $code = $LASTEXITCODE
+  } finally { $ErrorActionPreference = $prev }
+  return @{ Code = $code; Output = $out }
+}
 
 $geminiKey = Read-Text $geminiKeyFile
 $cfToken = if ($env:CLOUDFLARE_API_TOKEN) { $env:CLOUDFLARE_API_TOKEN.Trim() } else { Read-Text $cfTokenFile }
@@ -88,12 +97,24 @@ Set-Content -Path $cfAccountFile -Value $accountId -NoNewline -Encoding ASCII
 Set-Content -Path $workerTokenFile -Value $workerToken -NoNewline -Encoding ASCII
 
 # --- locate npx / wrangler ---------------------------------------------------
-$npx = Get-Command npx.cmd -ErrorAction SilentlyContinue
-if (-not $npx) { $npx = Get-Command npx -ErrorAction SilentlyContinue }
-if (-not $npx) {
-  $candidate = 'C:\Program Files\nodejs\npx.cmd'
-  if (Test-Path $candidate) { $npxPath = $candidate } else { Fail 'npx not found; install Node.js 20+' }
-} else { $npxPath = $npx.Source }
+$localWrangler = Join-Path $repoRoot 'node_modules\.bin\wrangler.cmd'
+if (Test-Path $localWrangler) {
+  $wranglerExe = $localWrangler
+  $wranglerPrefix = @()
+} else {
+  $npx = Get-Command npx.cmd -ErrorAction SilentlyContinue
+  if (-not $npx) { $npx = Get-Command npx -ErrorAction SilentlyContinue }
+  if (-not $npx) {
+    $candidate = 'C:\Program Files\nodejs\npx.cmd'
+    if (Test-Path $candidate) { $npxPath = $candidate } else { Fail 'npx not found; install Node.js 20+' }
+  } else { $npxPath = $npx.Source }
+  $wranglerExe = $npxPath
+  $wranglerPrefix = @('--yes', 'wrangler@4')
+}
+$nodeDir = 'C:\Program Files\nodejs'
+if (-not (Get-Command node.exe -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $nodeDir 'node.exe'))) {
+  $env:Path = "$nodeDir;$env:Path"
+}
 $oldEnv = @{
   token = $env:CLOUDFLARE_API_TOKEN
   account = $env:CLOUDFLARE_ACCOUNT_ID
@@ -110,8 +131,9 @@ try {
   Write-Output "[1/4] Deploying Worker with wrangler..."
   Push-Location $WorkerDir
   try {
-    $deployOut = & $npxPath --yes wrangler@4 deploy 2>&1 | Out-String
-    if ($LASTEXITCODE -ne 0) { Fail "wrangler deploy failed (exit $LASTEXITCODE): $deployOut" }
+    $res = Invoke-Native $wranglerExe ($wranglerPrefix + @('deploy'))
+    $deployOut = $res.Output
+    if ($res.Code -ne 0) { Fail "wrangler deploy failed (exit $($res.Code)): $deployOut" }
   } finally { Pop-Location }
   $workerUrl = ''
   if ($deployOut -match 'https://[A-Za-z0-9.-]+\.workers\.dev') { $workerUrl = $Matches[0].TrimEnd('/') }
@@ -132,8 +154,9 @@ try {
   [System.IO.File]::WriteAllText($secretsFile, (@{ GEMINI_API_KEY = $geminiKey; PROXY_TOKEN = $workerToken } | ConvertTo-Json -Compress), (New-Object System.Text.UTF8Encoding($false)))
   Push-Location $WorkerDir
   try {
-    $secretOut = & $npxPath --yes wrangler@4 secret bulk $secretsFile 2>&1 | Out-String
-    if ($LASTEXITCODE -ne 0) { Fail "wrangler secret bulk failed (exit $LASTEXITCODE): $secretOut" }
+    $res = Invoke-Native $wranglerExe ($wranglerPrefix + @('secret', 'bulk', $secretsFile))
+    $secretOut = $res.Output
+    if ($res.Code -ne 0) { Fail "wrangler secret bulk failed (exit $($res.Code)): $secretOut" }
   } finally {
     Pop-Location
     Remove-Item $secretsFile -Force -ErrorAction SilentlyContinue
@@ -258,11 +281,16 @@ try {
     $upgradeFile = Join-Path ([System.IO.Path]::GetTempPath()) $upgradeName
     [System.IO.File]::WriteAllText($upgradeFile, $upgradePhp, (New-Object System.Text.UTF8Encoding($false)))
     $remote = "$base$upgradeName"
+    $tempRemote = "$remote.new"
     try {
       $bytes = [System.IO.File]::ReadAllBytes($upgradeFile)
-      $up = New-FtpRequest $remote ([System.Net.WebRequestMethods+Ftp]::UploadFile)
+      $up = New-FtpRequest $tempRemote ([System.Net.WebRequestMethods+Ftp]::UploadFile)
       $up.ContentLength = $bytes.Length
       $stream = $up.GetRequestStream(); $stream.Write($bytes, 0, $bytes.Length); $stream.Close(); $up.GetResponse().Close()
+      try { $delOld = New-FtpRequest $remote ([System.Net.WebRequestMethods+Ftp]::DeleteFile); $delOld.GetResponse().Close() } catch { }
+      $rename = New-FtpRequest $tempRemote ([System.Net.WebRequestMethods+Ftp]::Rename)
+      $rename.RenameTo = "/public_html/battlecity/api/$upgradeName"
+      $rename.GetResponse().Close()
       $apiOut = $null; $lastErr = ''
       for ($i = 0; $i -lt 5 -and -not $apiOut; $i++) {
         try { $apiOut = (Invoke-WebRequest -UseBasicParsing -Uri "https://co542363.tw1.ru/battlecity/api/${upgradeName}?t=$apiToken" -TimeoutSec 40).Content } catch { $lastErr = $_.Exception.Message; Start-Sleep -Milliseconds 600 }

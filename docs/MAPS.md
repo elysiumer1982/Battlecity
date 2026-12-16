@@ -58,7 +58,12 @@ runs a real Gemini request through the Worker and can prepend this provider to t
 ```
 
 See `cloudflare-worker/README.md` for the token setup and flags (`-DryRun`, `-UpdateHostConfig`,
-`-RemoveGoProvider`).
+`-RemoveGoProvider`). Current deployment: `https://battlecity-gemini-proxy.elysiumer.workers.dev`
+(provider `gemini-proxy` is first in the host config; the proxy token and URL are kept in
+`.local/worker-token.txt` and `.local/worker-url.txt`). Live host checks: valid AI maps come back
+with `provider=gemini-proxy model=gemini-3.5-flash-lite attempts=1` in ~2-5 s; occasional invalid
+Gemini output (after 2 repair/retry attempts) falls back to the procedural generator, never an
+error.
 
 The legacy single-provider shape (`map_ai.url` / `key` / `model`) is still accepted and treated as
 one `custom` provider, so existing configs keep working. Model names on free tiers change from
