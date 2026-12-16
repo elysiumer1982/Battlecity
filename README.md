@@ -58,7 +58,8 @@ Monitoring: `GET /api/metrics` exposes Prometheus-format metrics for Grafana Clo
 scores by mode, active sessions, migrations, map AI runs/fallbacks/latency and uptime/DB health),
 protected by the Bearer token from `METRICS_TOKEN` (`metrics.token` in `api/config.php`). Grafana
 Cloud's Metrics Endpoint integration scrapes it every minute; the setup is described in
-[`docs/HOSTING.md`](docs/HOSTING.md).
+[`docs/HOSTING.md`](docs/HOSTING.md), and a ready-to-import Grafana dashboard + alert rule
+examples live in [`docs/grafana/`](docs/grafana/).
 
 Enemy tanks have distinct silhouettes as well as colors: Basic has a standard hull, Fast has
 slim tracks and a long thin barrel, and Armor has heavy tracks and a wide blocky turret. The
