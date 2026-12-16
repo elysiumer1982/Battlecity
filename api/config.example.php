@@ -83,4 +83,9 @@ return [
     'mcp' => [
         'token' => '',
     ],
+    // Bearer token for the Prometheus metrics endpoint (GET /api/metrics), used by Grafana Cloud
+    // Metrics Endpoint. Empty disables the endpoint.
+    'metrics' => [
+        'token' => '',
+    ],
 ];

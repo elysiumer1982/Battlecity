@@ -381,3 +381,14 @@ Validation
   button sets share `data-ally-mode` state, `aria-pressed`, localStorage persistence and click
   handlers; `syncAllyModeUi` keeps them mutually exclusive and hides both in menu/solo/Help
   overlay. Shipped in `v0.9.3`.
+- M22: done (API-only, no APK rebuild). Grafana Cloud monitoring via `GET /api/metrics`
+  (Prometheus text format, Bearer `METRICS_TOKEN` / `metrics.token`): uptime+DB gauges, users,
+  scores by mode/max/last 24h, active tokens, migrations, latest score/user timestamps, and
+  survival-map AI telemetry from new `bc_map_runs` table (migration `003_metrics.sql`): runs by
+  source/provider, attempts, latency sum, error count (recorded from `generate_survival_map` for
+  both HTTP and MCP, failures swallowed so telemetry cannot break play). Endpoint returns 401
+  without/wrong token, 404 when unconfigured, 200 text/plain otherwise; Grafana Cloud Metrics
+  Endpoint integration scrapes it (authentication mandatory, public HTTPS, no redirects).
+  `deploy.env.example`/`install-hosting.ps1`/`config.example.php`/`HOSTING.md` updated for
+  `METRICS_TOKEN`. Verified locally and on the live host: 401/200, metrics parse, migration
+  applied, map run counted.

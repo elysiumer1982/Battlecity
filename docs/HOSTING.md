@@ -119,6 +119,37 @@ Options: `-ConfigFile <path>`, `-DryRun`, `-SkipTokens`.
    `BattleCity-<tag>.apk`. Installed users update over the old APK because the release keystore is
    unchanged (`D:\work\AILearning\Battlecity-release-key`).
 
+## Grafana Cloud monitoring
+
+The host does not run Grafana itself (FTP-only shared hosting cannot run daemons); instead the
+PHP API exposes a small Prometheus-format exporter and Grafana Cloud scrapes it:
+
+- Endpoint: `GET <PUBLIC_URL>/api/metrics` (public HTTPS, no redirects), protected by
+  `Authorization: Bearer <METRICS_TOKEN>`. The token lives in `api/config.php` under
+  `metrics.token` and in `.local/metrics-token.txt` (git-ignored). Empty token disables the
+  endpoint (404); missing/wrong token returns 401; valid requests return
+  `text/plain; version=0.0.4` with `Cache-Control: no-store`.
+- Setup in Grafana Cloud: **Connections -> Metrics Endpoint** integration, create a scrape job
+  with the URL above, authentication **Bearer Token** (paste the token without the `Bearer `
+  prefix), interval 1 minute, then Test connection and Save. Grafana Cloud requires auth on the
+  scrape target, so an unauthenticated public URL is rejected.
+- Exposed series: `battlecity_up`, `battlecity_info`, `battlecity_db_up`,
+  `battlecity_users_total`, `battlecity_scores_total{mode}`, `battlecity_scores_max`,
+  `battlecity_scores_last_24h`, `battlecity_active_tokens`, `battlecity_migrations_applied`,
+  `battlecity_last_score_timestamp_seconds`, `battlecity_last_user_timestamp_seconds`, and
+  survival-map counters from `bc_map_runs` (`battlecity_map_runs_total{source,provider}`,
+  `battlecity_map_attempts_total`, `battlecity_map_latency_ms_total`,
+  `battlecity_map_errors_total`).
+- `bc_map_runs` is created by migration `003_metrics.sql` (shipped by the normal installer);
+  `generate_survival_map()` records one row for HTTP and MCP calls, and telemetry failures are
+  swallowed/logged so they can never break map generation. No usernames, password hashes,
+  session tokens or provider keys are exposed.
+- Deploying this feature only changes the API (`api/index.php`, `api/src/Db.php`,
+  `api/src/Maps.php`), the migration, and `api/config.php`'s `metrics` block; the web client and
+  APK do not need rebuilding. When updating an existing host, deploy the API files atomically over
+  FTP, add `metrics.token` to its config, apply pending migrations, then check:
+  `GET /api/metrics` -> 401 without token, 200 + `battlecity_db_up 1` with the token.
+
 ## Maintenance rule (future features)
 
 Whenever a feature changes what is deployed, update the pipeline and this document in the same PR:
@@ -139,7 +170,8 @@ Whenever a feature changes what is deployed, update the pipeline and this docume
   `db`, `token_days`, `cors_origins`, `map_ai` (`providers` list built from `GEMINI_API_KEY`,
   `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `MISTRAL_API_KEY`,
   `SAMBANOVA_API_KEY` and optional `MAP_AI_URL/KEY/MODEL`),
-  `mcp` (bearer token from `MCP_TOKEN` for `/api/mcp.php`). If a new feature needs another secret,
+  `mcp` (bearer token from `MCP_TOKEN` for `/api/mcp.php`), `metrics` (bearer token from
+  `METRICS_TOKEN` for the Grafana Cloud Prometheus endpoint `GET /api/metrics`). If a new feature needs another secret,
   add it to `deploy.env.example` and this list at the same time.
 - **New CORS origins / client origins**: update the default origin list and `deploy.env.example`.
 - **New client-side endpoints or host path assumptions**: keep the web client using relative
