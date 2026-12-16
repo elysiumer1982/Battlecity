@@ -9,6 +9,9 @@ const POWER_STYLE = {
   clock: ["#ffffff", "C"],
   grenade: ["#ef5350", "G"],
   shovel: ["#8d6e63", "K"],
+  life: ["#66bb6a", "L"],
+  frost: ["#64b5f6", "F"],
+  melt: ["#ff8a65", "M"],
 };
 
 const MAIN_ITEMS = ["CAMPAIGN", "SURVIVAL", "HELP", "OPTIONS"];
@@ -229,7 +232,7 @@ export class Menu {
       } else if (this.helpPage === 1) {
         ctx.textAlign = "left";
         HELP.powerups.forEach((p, i) => {
-          const y = 104 + i * 18;
+          const y = 102 + i * 13;
           ctx.fillStyle = POWER_STYLE[p.kind][0];
           ctx.fillRect(24, y, 12, 12);
           ctx.fillStyle = "#102a43";
@@ -256,14 +259,14 @@ export class Menu {
       ctx.fillStyle = "#78909c";
       ctx.font = "8px monospace";
       ctx.textAlign = "center";
-      ctx.fillText("LEFT/RIGHT: PAGE  /  ENTER/ESC: BACK", 128, 190);
+      ctx.fillText("LEFT/RIGHT: PAGE  /  ENTER/ESC: BACK", 128, 208);
 
       // Same plain BACK row as the Options screen (yellow label + tank cursor).
-      ctx.drawImage(tankSprite("player", 1, Math.floor(t * 8) % 2, 0), 22, 204);
+      ctx.drawImage(tankSprite("player", 1, Math.floor(t * 8) % 2, 0), 22, 220);
       ctx.fillStyle = "#f2c94c";
       ctx.font = "bold 10px monospace";
       ctx.textAlign = "center";
-      ctx.fillText("BACK", 128, 206);
+      ctx.fillText("BACK", 128, 222);
     }
   }
 
