@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BattleCity</title>
-  <link rel="stylesheet" href="css/style.css?v=0.9.2">
+  <link rel="stylesheet" href="css/style.css?v=0.9.3">
 </head>
 <body class="in-menu">
   <main>
@@ -12,6 +12,10 @@
       <button id="exit" type="button">&#9664; EXIT</button>
       <button id="pause" type="button">PAUSE</button>
       <button id="help" type="button">HELP</button>
+    </div>
+    <div id="ally-mode-web" hidden>
+      <button type="button" data-ally-mode="attack" aria-pressed="true">ATTACK</button>
+      <button type="button" data-ally-mode="defend" aria-pressed="false">DEFENCE</button>
     </div>
     <canvas id="screen" width="256" height="240" aria-label="BattleCity game"></canvas>
     <div id="touch" hidden>
@@ -49,6 +53,6 @@
     </section>
   </main>
   <script src="config.js"></script>
-  <script type="module" src="js/main.js?v=0.9.2"></script>
+  <script type="module" src="js/main.js?v=0.9.3"></script>
 </body>
 </html>

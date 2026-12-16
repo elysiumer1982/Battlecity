@@ -374,3 +374,10 @@ Validation
   enemy as its own type icon (grouped Basic, Fast, Armor) instead of identical gray icons;
   `remainingByType` decrements on kills (including grenades/frost-melt drownings). Shipped in
   `v0.9.2`.
+- M21: done. Desktop web mode (non-coarse pointer) lost the co-op ATTACK/DEFENCE buttons
+  because they lived inside `#touch`, which is hidden when touch controls are off. Added a
+  dedicated `#ally-mode-web` button bar above the map shown only in co-op gameplay for non-coarse
+  pointers; the original `#ally-mode` bar above the D-pad is shown only for coarse pointers. Both
+  button sets share `data-ally-mode` state, `aria-pressed`, localStorage persistence and click
+  handlers; `syncAllyModeUi` keeps them mutually exclusive and hides both in menu/solo/Help
+  overlay. Shipped in `v0.9.3`.

@@ -20,6 +20,7 @@ window.battleCity = game;
 
 const touch = document.getElementById("touch");
 const allyModeWrap = document.getElementById("ally-mode");
+const allyModeWebWrap = document.getElementById("ally-mode-web");
 const allyModeButtons = document.querySelectorAll("[data-ally-mode]");
 const exitBtn = document.getElementById("exit");
 const helpBtn = document.getElementById("help");
@@ -66,7 +67,8 @@ function syncPauseButton() {
 
 function syncAllyModeUi() {
   const coop = game.mode === "coop" && !menu.active && !overlayActive;
-  if (allyModeWrap) allyModeWrap.hidden = !coop;
+  if (allyModeWrap) allyModeWrap.hidden = !(coop && coarse);
+  if (allyModeWebWrap) allyModeWebWrap.hidden = !(coop && !coarse);
   for (const btn of allyModeButtons) {
     btn.setAttribute("aria-pressed", btn.dataset.allyMode === allyMode ? "true" : "false");
   }
