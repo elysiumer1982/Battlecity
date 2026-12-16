@@ -364,3 +364,6 @@ Validation
   updated Help layout for 8 rows. Verified in Node (extra life for player/ally, water->ice and
   tank traversal, ice->water drowning of enemy/ally/player, grounded tanks survive, pickup path)
   and in the browser (Help bonuses page layout and no console errors). Shipped in `v0.9.0`.
+- M19: done. Remaining-enemy counter in the right HUD (2-column grid above the player lives
+  icon) now draws small gray tank sprites (`tankSprite("basic", 0, 0)` at 10x10) instead of flat 5x5
+  squares, keeping 20 slots aligned above the player/ally counters. Shipped in `v0.9.1`.
