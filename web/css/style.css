@@ -60,18 +60,29 @@ main {
   align-items: center;
 }
 
-#ally-mode {
+#ally-mode,
+#ally-mode-web {
   display: flex;
   gap: 6px;
+}
+
+#ally-mode {
   width: 204px;
   margin-bottom: 10px;
 }
 
-#ally-mode[hidden] {
+#ally-mode-web {
+  width: 220px;
+  margin: 0 auto 8px;
+}
+
+#ally-mode[hidden],
+#ally-mode-web[hidden] {
   display: none;
 }
 
-#ally-mode button {
+#ally-mode button,
+#ally-mode-web button {
   flex: 1;
   padding: 9px 4px;
   font-size: 13px;
@@ -83,13 +94,15 @@ main {
   border-radius: 8px;
 }
 
-#ally-mode button[data-ally-mode="attack"][aria-pressed="true"] {
+#ally-mode button[data-ally-mode="attack"][aria-pressed="true"],
+#ally-mode-web button[data-ally-mode="attack"][aria-pressed="true"] {
   background: #b5532a;
   color: #ffffff;
   border-color: #e08a5c;
 }
 
-#ally-mode button[data-ally-mode="defend"][aria-pressed="true"] {
+#ally-mode button[data-ally-mode="defend"][aria-pressed="true"],
+#ally-mode-web button[data-ally-mode="defend"][aria-pressed="true"] {
   background: #2a6ab5;
   color: #ffffff;
   border-color: #7fb2ea;

@@ -10,7 +10,7 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.9.2`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.9.2.apk>
+- Direct APK (`v0.9.3`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.9.3.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). From `v0.5.0` on the APK is
 signed with a stable release key, so newer versions install straight over older ones. Builds up to
@@ -77,7 +77,8 @@ sign-in form and the leaderboard are shown there. In a game they are hidden, the
 and FIRE appear on touch devices, and three buttons sit right above the map: **EXIT** (back to the
 menu), **PAUSE/RESUME** (same as `P`) and **HELP** (opens the Help pages as an overlay with the
 game frozen; BACK returns to the same game and resumes it). In co-op, **ATTACK** / **DEFENCE**
-buttons sit above the D-pad on touch devices (`T` toggles the same modes on keyboard). In game:
+buttons sit above the D-pad on touch devices and above the map in desktop web mode, so both
+control the mode (`T` toggles the same modes on keyboard). In game:
 arrows / WASD move, `Space` fire, `P` pause, `M` mute, `V` vibration, `Enter` restart (returns
 to the menu).
 
@@ -141,7 +142,7 @@ transaction and deletes both temporary scripts afterwards. Re-running is safe.
 Optional post-install hooks (need `GITHUB_TOKEN` in `deploy.env`):
 - `-UpdateApiBaseUrl` sets the repository variable `API_BASE_URL` to the new
   `<PUBLIC_URL>/api/`;
-- `-ReleaseTag v0.9.2` also creates that git tag on the current `main` commit, so GitHub Actions
+- `-ReleaseTag v0.9.3` also creates that git tag on the current `main` commit, so GitHub Actions
   publishes a release-signed APK that points at the new API (push `main` first).
 
 The full pipeline description, verification checklist and the maintenance rule for future
