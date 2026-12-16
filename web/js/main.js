@@ -19,6 +19,8 @@ const fx = new Effects();
 window.battleCity = game;
 
 const touch = document.getElementById("touch");
+const allyModeWrap = document.getElementById("ally-mode");
+const allyModeButtons = document.querySelectorAll("[data-ally-mode]");
 const exitBtn = document.getElementById("exit");
 const helpBtn = document.getElementById("help");
 const pauseBtn = document.getElementById("pause");
@@ -30,6 +32,11 @@ let overlayActive = false; // Help opened from the game: pauses updates and retu
 let survivalNextPromise = null;
 let survivalStarting = false;
 let fire = false;
+let allyMode = "attack";
+try {
+  const saved = localStorage.getItem("battlecity.allyMode");
+  if (saved === "attack" || saved === "defend") allyMode = saved;
+} catch {}
 const held = [];
 const KEYS = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
 
@@ -57,11 +64,29 @@ function syncPauseButton() {
   if (pauseBtn) pauseBtn.textContent = paused ? "RESUME" : "PAUSE";
 }
 
+function syncAllyModeUi() {
+  const coop = game.mode === "coop" && !menu.active && !overlayActive;
+  if (allyModeWrap) allyModeWrap.hidden = !coop;
+  for (const btn of allyModeButtons) {
+    btn.setAttribute("aria-pressed", btn.dataset.allyMode === allyMode ? "true" : "false");
+  }
+}
+
+function setAllyMode(mode) {
+  allyMode = mode === "defend" ? "defend" : "attack";
+  try {
+    localStorage.setItem("battlecity.allyMode", allyMode);
+  } catch {}
+  game.setAllyMode(allyMode);
+  syncAllyModeUi();
+}
+
 function syncChrome() {
   document.body.classList.toggle("in-menu", menu.active);
   document.body.classList.toggle("in-game", !menu.active);
   touch.hidden = !coarse || menu.active || overlayActive;
   if (gameBar) gameBar.hidden = menu.active;
+  syncAllyModeUi();
   syncPauseButton();
 }
 
@@ -82,6 +107,7 @@ function startGame(action) {
   survivalNextPromise = null;
   game.drainEvents();
   game.start(players, { survival: false });
+  game.setAllyMode(allyMode);
   syncChrome();
 }
 
@@ -109,6 +135,7 @@ async function startSurvival(players) {
   survivalNextPromise = null;
   game.drainEvents();
   game.start(players, { survival: true, map: res.rows });
+  game.setAllyMode(allyMode);
   syncChrome();
   prefetchNextSurvival(2);
 }
@@ -255,6 +282,8 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
   } else if (e.code === "KeyP" || e.code === "Escape") {
     if (!isOver()) setPaused(!paused);
+  } else if (e.code === "KeyT") {
+    if (game.mode === "coop" && !isOver()) setAllyMode(allyMode === "attack" ? "defend" : "attack");
   } else if (e.code === "KeyM") {
     audio.toggleMute();
   } else if (e.code === "KeyV") {
@@ -315,6 +344,14 @@ if (pauseBtn) {
     if (menu.active || overlayActive || isOver()) return;
     setPaused(!paused);
     pauseBtn.blur();
+  });
+}
+
+for (const btn of allyModeButtons) {
+  btn.addEventListener("click", () => {
+    if (menu.active || overlayActive) return;
+    setAllyMode(btn.dataset.allyMode);
+    btn.blur();
   });
 }
 

@@ -54,6 +54,47 @@ main {
   touch-action: none;
 }
 
+.touch-left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+#ally-mode {
+  display: flex;
+  gap: 6px;
+  width: 204px;
+  margin-bottom: 10px;
+}
+
+#ally-mode[hidden] {
+  display: none;
+}
+
+#ally-mode button {
+  flex: 1;
+  padding: 9px 4px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  background: #14202a;
+  color: #78909c;
+  border: 2px solid #1c2a36;
+  border-radius: 8px;
+}
+
+#ally-mode button[data-ally-mode="attack"][aria-pressed="true"] {
+  background: #b5532a;
+  color: #ffffff;
+  border-color: #e08a5c;
+}
+
+#ally-mode button[data-ally-mode="defend"][aria-pressed="true"] {
+  background: #2a6ab5;
+  color: #ffffff;
+  border-color: #7fb2ea;
+}
+
 .dpad {
   display: grid;
   grid-template-columns: repeat(3, 64px);

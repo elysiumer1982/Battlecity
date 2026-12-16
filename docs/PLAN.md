@@ -346,3 +346,13 @@ Validation
   secrets and verified end-to-end; `gemini-proxy` is the first provider in both local and host
   configs, `opencode-go` removed, and live host/MCP survival maps come from Gemini via the Worker
   (procedural fallback covers rare invalid outputs).
+- M17: done. Co-op AI reworked with tile-aligned Dijkstra waypoints (`allyPathFind`) and two
+  player-selectable stances: ATTACK rushes power-ups first and then the nearest enemy, firing in
+  line and breaking bricks on the way; DEFENCE holds guard cells beside the eagle, hunts enemies
+  approaching the base, and body-blocks shells aimed at the eagle/base wall at the cost of a
+  life. Never fires through the eagle/base brick ring (`allyShotSafe`). Added ATTACK / DEFENCE
+  buttons above the touch D-pad (`#ally-mode`), shown only in co-op gameplay, persisted in
+  `localStorage` (`battlecity.allyMode`), plus `T` keyboard toggle; verified with Node simulations
+  (attack kill, power-up capture, guard hold, enemy kill, shell block with one life lost) and
+  browser checks (visibility, toggling, persistence, solo hiding, exit hiding, no console
+  errors). Shipped in `v0.8.0`.
