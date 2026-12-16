@@ -14,7 +14,8 @@ const C = {
 };
 const POWER_STYLE = {
   star: ["#ffd54f", "S"], helmet: ["#4dd0e1", "H"], clock: ["#ffffff", "C"],
-  grenade: ["#ef5350", "G"], shovel: ["#8d6e63", "K"],
+  grenade: ["#ef5350", "G"], shovel: ["#8d6e63", "K"], life: ["#66bb6a", "L"],
+  frost: ["#64b5f6", "F"], melt: ["#ff8a65", "M"],
 };
 
 function text(ctx, str, x, y, color = C.hud, align = "left") {

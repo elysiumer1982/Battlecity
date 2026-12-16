@@ -11,7 +11,7 @@ Deliverables
 - player tank (move, fire, one bullet at a time), 3 enemy types (basic, fast, armor), 20 enemies per stage
 - brick walls (destructible), steel walls (indestructible without Star), water, bushes, ice
 - Eagle base: one hit ends the game
-- power-ups: Star, Helmet, Clock, Grenade, Shovel
+- power-ups: Star, Helmet, Clock, Grenade, Shovel (+ later Life, Frost, Melt)
 - stage clear on 20 kills, then next stage; 3 stages total, then victory screen
 - keyboard controls (arrows + Space) and on-screen touch controls
 - original sprites (drawn in code) and original level data in `web/js/levels.js`
@@ -356,3 +356,11 @@ Validation
   (attack kill, power-up capture, guard hold, enemy kill, shell block with one life lost) and
   browser checks (visibility, toggling, persistence, solo hiding, exit hiding, no console
   errors). Shipped in `v0.8.0`.
+- M18: done. Three new power-ups (now 8 total, all listed on the Help bonuses page):
+  LIFE adds +1 life to the tank that picks it up (player or AI ally), FROST turns all water
+  tiles into slippery walkable ice, and MELT turns all ice tiles into water — every tank standing
+  on melted ice (enemies, AI ally and player) drowns (enemies count as kills; the player/ally lose
+  a life through the normal death/respawn path). New bonus glyphs/colors and WebAudio stings,
+  updated Help layout for 8 rows. Verified in Node (extra life for player/ally, water->ice and
+  tank traversal, ice->water drowning of enemy/ally/player, grounded tanks survive, pickup path)
+  and in the browser (Help bonuses page layout and no console errors). Shipped in `v0.9.0`.

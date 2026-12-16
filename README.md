@@ -10,7 +10,7 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.8.0`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.8.0.apk>
+- Direct APK (`v0.9.0`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.9.0.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). From `v0.5.0` on the APK is
 signed with a stable release key, so newer versions install straight over older ones. Builds up to
@@ -40,8 +40,9 @@ opens the second-level menu: **1 PLAYER**, **2 PLAYERS (AI CO-OP)**, **BACK**.
   breaking bricks on its route; in DEFENCE it holds a guard cell beside the eagle, intercepts
   enemies approaching the base, and body-blocks shells aimed at the eagle or its brick ring even
   if that costs a life. The choice persists between runs.
-- **HELP**: three pages — modes (Campaign/Survival descriptions), all five power-ups (Star,
-  Helmet, Clock, Grenade, Shovel) and all three enemy tank types (Basic, Fast, Armor).
+- **HELP**: three pages — modes (Campaign/Survival descriptions), all eight power-ups (Star,
+  Helmet, Clock, Grenade, Shovel, Life, Frost, Melt) and all three enemy tank types (Basic, Fast,
+  Armor).
 - **OPTIONS**: sound on/off and vibration on/off (the vibration row shows `N/A` when the browser
   has no Vibration API). Both choices persist in `localStorage`.
 
@@ -56,8 +57,13 @@ explosions and pickups are synthesized with WebAudio.
 Gameplay rules: brick walls break, steel needs the Star upgrade, water stops tanks, bushes hide
 tanks. On **ice** every tank — the player, the AI ally and the enemies — keeps gliding in its
 travel direction for a moment after the input stops or turns away, so stopping and turning take a
-beat longer on ice tiles. Shells from opposing sides cancel each other out when they meet in
-flight (player/ally shells vs enemy shells); same-side shells pass through each other.
+beat longer on ice tiles. Power-ups: Star upgrades the cannon, Helmet gives a 10 s shield, Clock
+freezes enemies for 6 s, Grenade destroys every enemy, Shovel turns the base ring to steel for
+15 s, **Life** adds one life to the tank that picks it up (player or AI ally), **Frost** freezes
+all water tiles into walkable ice and **Melt** turns all ice tiles into water — any tank standing
+on melted ice (player, AI ally or enemy) falls in and is destroyed. Shells from opposing sides
+cancel each other out when they meet in flight (player/ally shells vs enemy shells); same-side
+shells pass through each other.
 
 Menu: `Up/Down` select, `Enter/Space` confirm, tap or click an item; in Help `Left/Right` flips
 pages, `Enter/Esc` or the on-screen **BACK** row (same yellow label + tank cursor as Options)
@@ -130,7 +136,7 @@ transaction and deletes both temporary scripts afterwards. Re-running is safe.
 Optional post-install hooks (need `GITHUB_TOKEN` in `deploy.env`):
 - `-UpdateApiBaseUrl` sets the repository variable `API_BASE_URL` to the new
   `<PUBLIC_URL>/api/`;
-- `-ReleaseTag v0.8.0` also creates that git tag on the current `main` commit, so GitHub Actions
+- `-ReleaseTag v0.9.0` also creates that git tag on the current `main` commit, so GitHub Actions
   publishes a release-signed APK that points at the new API (push `main` first).
 
 The full pipeline description, verification checklist and the maintenance rule for future

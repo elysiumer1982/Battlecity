@@ -212,6 +212,14 @@ export function handle(ev) {
     case "shovel":
       [330, 330, 440].forEach((f, i) => tone({ freq: f, dur: 0.1, gain: 0.06, wave: "sawtooth", delay: i * 0.1 }));
       break;
+    case "frost":
+      tone({ freq: 1320, freq2: 660, dur: 0.18, gain: 0.07, wave: "triangle" });
+      tone({ freq: 990, dur: 0.14, gain: 0.05, delay: 0.08 });
+      break;
+    case "melt":
+      tone({ freq: 440, freq2: 180, dur: 0.2, gain: 0.07, wave: "sawtooth" });
+      burst({ dur: 0.2, from: 900, to: 200, gain: 0.18 });
+      break;
     case "stagestart":
       playStageTrack();
       break;

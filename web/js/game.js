@@ -4,7 +4,7 @@ export const FIELD = GRID * TILE;
 export const TANK = 15;
 export const BULLET = 4;
 export const TOTAL_ENEMIES = 20;
-export const POWER_TYPES = ["star", "helmet", "clock", "grenade", "shovel"];
+export const POWER_TYPES = ["star", "helmet", "clock", "grenade", "shovel", "life", "frost", "melt"];
 
 const MAX_ON_FIELD = 4;
 const SPAWN_GAP = 1.6;
@@ -32,6 +32,9 @@ export const HELP = {
     { kind: "clock", glyph: "C", name: "CLOCK", text: "FREEZES ENEMIES FOR 6s" },
     { kind: "grenade", glyph: "G", name: "GRENADE", text: "DESTROYS EVERY ENEMY" },
     { kind: "shovel", glyph: "K", name: "SHOVEL", text: "BASE WALL TURNS TO STEEL" },
+    { kind: "life", glyph: "L", name: "LIFE", text: "ADDS ONE LIFE" },
+    { kind: "frost", glyph: "F", name: "FROST", text: "TURNS WATER TO ICE" },
+    { kind: "melt", glyph: "M", name: "MELT", text: "TURNS ICE TO WATER, SINKS TANKS" },
   ],
   enemies: [
     { kind: "basic", name: "BASIC", text: "SLOW, 1 HIT, 100 PTS" },
@@ -918,6 +921,50 @@ export class Game {
     } else if (type === "shovel") {
       this.shovelBase();
       this.emit("shovel");
+    } else if (type === "life") {
+      if (picker === this.ally) this.lives2 += 1;
+      else this.lives += 1;
+    } else if (type === "frost") {
+      this.freezeWater();
+      this.emit("frost");
+    } else if (type === "melt") {
+      this.meltIce();
+      this.emit("melt");
+    }
+  }
+
+  // FROST: every water tile on the stage becomes walkable, slippery ice.
+  freezeWater() {
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        if (this.grid[r][c] === "W") this.grid[r][c] = "I";
+      }
+    }
+  }
+
+  // MELT: every ice tile becomes water. Any tank that was standing on melted ice
+  // (player, AI ally or enemy) falls in and is destroyed.
+  meltIce() {
+    const melted = new Set();
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        if (this.grid[r][c] === "I") {
+          this.grid[r][c] = "W";
+          melted.add(r * GRID + c);
+        }
+      }
+    }
+    if (!melted.size) return;
+    const onMeltedIce = (t) => {
+      const c = Math.floor((t.x + TANK / 2) / TILE);
+      const r = Math.floor((t.y + TANK / 2) / TILE);
+      return c >= 0 && r >= 0 && c < GRID && r < GRID && melted.has(r * GRID + c);
+    };
+    for (const e of this.enemies.slice()) {
+      if (e.alive && onMeltedIce(e)) this.killEnemy(e);
+    }
+    for (const p of this.players()) {
+      if (p.alive && onMeltedIce(p)) this.killPlayer(p);
     }
   }
 
