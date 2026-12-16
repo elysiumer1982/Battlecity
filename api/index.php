@@ -201,6 +201,144 @@ function handle_leaderboard(): void
     send(200, ['scores' => $stmt->fetchAll()]);
 }
 
+function prom_label(string $value): string
+{
+    return str_replace(['\\', '"', "\n"], ['\\\\', '\\"', '\\n'], $value);
+}
+
+function handle_metrics(): void
+{
+    $expected = trim((string)(app_config()['metrics']['token'] ?? ''));
+    if ($expected === '') {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo "metrics endpoint is not configured\n";
+        exit;
+    }
+    $header = (string)($_SERVER['HTTP_AUTHORIZATION'] ?? '');
+    $token = '';
+    if (preg_match('/^Bearer\s+(\S+)$/i', $header, $m)) {
+        $token = $m[1];
+    }
+    if ($token === '') {
+        $token = (string)($_SERVER['HTTP_X_METRICS_TOKEN'] ?? '');
+    }
+    if ($token === '' || !hash_equals($expected, $token)) {
+        http_response_code(401);
+        header('WWW-Authenticate: Bearer realm="battlecity-metrics"');
+        header('Content-Type: text/plain; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo "unauthorized\n";
+        exit;
+    }
+
+    $lines = [];
+    $metric = static function (string $name, string $help, string $type, array $samples) use (&$lines): void {
+        if (!$samples) {
+            return;
+        }
+        $lines[] = "# HELP $name $help";
+        $lines[] = "# TYPE $name $type";
+        foreach ($samples as $sample) {
+            [$labels, $value] = $sample;
+            $lines[] = $labels === '' ? "$name $value" : $name . '{' . $labels . '} ' . $value;
+        }
+    };
+    $metric('battlecity_up', 'Whether the BattleCity API is responding.', 'gauge', [['', 1]]);
+    $metric('battlecity_info', 'BattleCity API build information.', 'gauge', [['service="api"', 1]]);
+
+    $pdo = null;
+    $dbUp = 0;
+    try {
+        $pdo = db();
+        $pdo->query('SELECT 1')->fetchColumn();
+        $dbUp = 1;
+    } catch (Throwable $e) {
+        error_log('battlecity metrics db: ' . $e->getMessage());
+    }
+    $metric('battlecity_db_up', 'Whether the BattleCity database is reachable.', 'gauge', [['', $dbUp]]);
+
+    if ($dbUp && $pdo !== null) {
+        $scalar = static function (string $sql) use ($pdo): int {
+            try {
+                return (int)$pdo->query($sql)->fetchColumn();
+            } catch (Throwable $e) {
+                error_log('battlecity metrics query: ' . $e->getMessage());
+                return 0;
+            }
+        };
+        $metric('battlecity_users_total', 'Registered BattleCity users.', 'gauge', [
+            ['', $scalar('SELECT COUNT(*) FROM bc_users')],
+        ]);
+        $scoresByMode = ['campaign' => 0, 'survival' => 0];
+        try {
+            foreach ($pdo->query('SELECT mode, COUNT(*) AS c FROM bc_scores GROUP BY mode') as $row) {
+                $m = (string)($row['mode'] ?? '');
+                if (isset($scoresByMode[$m])) {
+                    $scoresByMode[$m] = (int)$row['c'];
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('battlecity metrics scores: ' . $e->getMessage());
+        }
+        $scoreSamples = [];
+        foreach ($scoresByMode as $mode => $count) {
+            $scoreSamples[] = ['mode="' . prom_label($mode) . '"', $count];
+        }
+        $metric('battlecity_scores_total', 'Saved score submissions by game mode.', 'gauge', $scoreSamples);
+        $metric('battlecity_scores_max', 'Highest saved score.', 'gauge', [
+            ['', $scalar('SELECT COALESCE(MAX(score), 0) FROM bc_scores')],
+        ]);
+        $metric('battlecity_scores_last_24h', 'Saved score submissions in the last 24 hours.', 'gauge', [
+            ['', $scalar('SELECT COUNT(*) FROM bc_scores WHERE created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)')],
+        ]);
+        $metric('battlecity_active_tokens', 'Non-expired login sessions.', 'gauge', [
+            ['', $scalar('SELECT COUNT(*) FROM bc_tokens WHERE expires_at > NOW()')],
+        ]);
+        $metric('battlecity_migrations_applied', 'Applied database migrations.', 'gauge', [
+            ['', $scalar('SELECT COUNT(*) FROM bc_migrations')],
+        ]);
+        $metric('battlecity_last_score_timestamp_seconds', 'Timestamp of the latest saved score.', 'gauge', [
+            ['', $scalar('SELECT COALESCE(UNIX_TIMESTAMP(MAX(created_at)), 0) FROM bc_scores')],
+        ]);
+        $metric('battlecity_last_user_timestamp_seconds', 'Timestamp of the latest registered user.', 'gauge', [
+            ['', $scalar('SELECT COALESCE(UNIX_TIMESTAMP(MAX(created_at)), 0) FROM bc_users')],
+        ]);
+
+        $runs = ['runs' => [], 'attempts' => [], 'latency' => [], 'errors' => []];
+        try {
+            $rows = $pdo->query(
+                "SELECT source, COALESCE(provider, '') AS provider, COUNT(*) AS runs,
+                        COALESCE(SUM(attempts), 0) AS attempts,
+                        COALESCE(SUM(latency_ms), 0) AS latency_ms,
+                        COALESCE(SUM(error_count), 0) AS errors
+                 FROM bc_map_runs GROUP BY source, provider"
+            )->fetchAll();
+            foreach ($rows as $row) {
+                $labels = 'source="' . prom_label((string)$row['source'])
+                    . '",provider="' . prom_label((string)$row['provider']) . '"';
+                $runs['runs'][] = [$labels, (int)$row['runs']];
+                $runs['attempts'][] = [$labels, (int)$row['attempts']];
+                $runs['latency'][] = [$labels, (int)$row['latency_ms']];
+                $runs['errors'][] = [$labels, (int)$row['errors']];
+            }
+        } catch (Throwable $e) {
+            error_log('battlecity metrics map_runs: ' . $e->getMessage());
+        }
+        $metric('battlecity_map_runs_total', 'Survival map generations by source and provider.', 'counter', $runs['runs']);
+        $metric('battlecity_map_attempts_total', 'AI attempts used for survival map generations.', 'counter', $runs['attempts']);
+        $metric('battlecity_map_latency_ms_total', 'Total latency of survival map generations in milliseconds.', 'counter', $runs['latency']);
+        $metric('battlecity_map_errors_total', 'Errors logged during survival map generations.', 'counter', $runs['errors']);
+    }
+
+    http_response_code(200);
+    header('Content-Type: text/plain; version=0.0.4; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo implode("\n", $lines) . "\n";
+    exit;
+}
+
 function handle_survival_map(): void
 {
     $ip = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
@@ -235,6 +373,7 @@ function route(): void
 
     $routes = [
         'GET /health' => fn() => send(200, ['ok' => true, 'db' => (bool) db()->query('SELECT 1')->fetchColumn()]),
+        'GET /metrics' => 'handle_metrics',
         'POST /register' => 'handle_register',
         'POST /login' => 'handle_login',
         'POST /logout' => 'handle_logout',

@@ -54,6 +54,12 @@ Audio: each stage opens with the bundled `web/audio/stage-start.mp3` jingle (pla
 stage, respects the sound on/off setting and pauses with Pause/Help/EXIT); shots, engines, impacts,
 explosions and pickups are synthesized with WebAudio.
 
+Monitoring: `GET /api/metrics` exposes Prometheus-format metrics for Grafana Cloud (users,
+scores by mode, active sessions, migrations, map AI runs/fallbacks/latency and uptime/DB health),
+protected by the Bearer token from `METRICS_TOKEN` (`metrics.token` in `api/config.php`). Grafana
+Cloud's Metrics Endpoint integration scrapes it every minute; the setup is described in
+[`docs/HOSTING.md`](docs/HOSTING.md).
+
 Enemy tanks have distinct silhouettes as well as colors: Basic has a standard hull, Fast has
 slim tracks and a long thin barrel, and Armor has heavy tracks and a wide blocky turret. The
 right HUD shows the 20-enemy roster as type-specific tank icons (Basic, Fast and Armor grouped),

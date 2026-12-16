@@ -75,6 +75,7 @@ function Build-ConfigPhp($cfg, [string]$publicUrl) {
   $db = $cfg['DB']
   $corsLines = ($origins | ForEach-Object { '        ' + (PhpString $_) + ',' }) -join "`n"
   $mcpToken = if ($cfg.ContainsKey('MCP_TOKEN')) { [string]$cfg['MCP_TOKEN'] } else { '' }
+  $metricsToken = if ($cfg.ContainsKey('METRICS_TOKEN')) { [string]$cfg['METRICS_TOKEN'] } else { '' }
   $get = { param($k, $d) if ($cfg.ContainsKey($k) -and $cfg[$k]) { [string]$cfg[$k] } else { $d } }
   $providerSpecs = @(
     @{ Name = 'gemini'; Url = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'; Key = (& $get 'GEMINI_API_KEY' ''); Model = (& $get 'GEMINI_MODEL' 'gemini-3.5-flash-lite'); Timeout = 40; MaxTokens = 1500; Headers = @{}; DisableThinking = $false },
@@ -136,6 +137,9 @@ $corsLines
     ],
     'mcp' => [
         'token' => $(PhpString $mcpToken),
+    ],
+    'metrics' => [
+        'token' => $(PhpString $metricsToken),
     ],
 ];
 "@
@@ -216,6 +220,7 @@ $builderCfg = @{
   MAP_AI_KEY = $cfg['MAP_AI_KEY']
   MAP_AI_MODEL = $cfg['MAP_AI_MODEL']
   MCP_TOKEN = $cfg['MCP_TOKEN']
+  METRICS_TOKEN = $cfg['METRICS_TOKEN']
 }
 
 # --- payload -----------------------------------------------------------------

@@ -448,6 +448,7 @@ function generate_survival_map_fallback(?string $theme = null, int $difficulty =
  */
 function generate_survival_map(?string $theme = null, int $difficulty = 1): array
 {
+    $startedAt = microtime(true);
     $theme = ($theme !== null && trim($theme) !== '') ? trim($theme) : MAP_THEMES[random_int(0, count(MAP_THEMES) - 1)];
     $difficulty = max(1, min(10, $difficulty));
     $seed = random_int(1000, 999999);
@@ -481,7 +482,7 @@ function generate_survival_map(?string $theme = null, int $difficulty = 1): arra
                     } else {
                         $check = validate_survival_map($rows);
                         if ($check['valid']) {
-                            return ['rows' => $rows, 'meta' => [
+                            $result = ['rows' => $rows, 'meta' => [
                                 'source' => 'ai',
                                 'provider' => $ai['name'],
                                 'model' => $ai['model'],
@@ -491,6 +492,8 @@ function generate_survival_map(?string $theme = null, int $difficulty = 1): arra
                                 'attempts' => $i,
                                 'stats' => $check['stats'],
                             ]];
+                            record_map_run($result['meta'], (int)round((microtime(true) - $startedAt) * 1000));
+                            return $result;
                         }
                         $errors[] = "{$ai['name']}: " . implode('; ', $check['errors']);
                         $feedback = "Your map failed the automatic validation:\n- " . implode("\n- ", $check['errors'])
@@ -524,6 +527,7 @@ function generate_survival_map(?string $theme = null, int $difficulty = 1): arra
     $fallback['meta']['attempts'] = $totalAttempts;
     $fallback['meta']['providers_tried'] = $tried;
     $fallback['meta']['errors'] = array_slice($errors, 0, 6);
+    record_map_run($fallback['meta'], (int)round((microtime(true) - $startedAt) * 1000));
     return $fallback;
 }
 

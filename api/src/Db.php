@@ -28,3 +28,27 @@ function db(): PDO
     }
     return $pdo;
 }
+
+// Records one survival-map generation for Grafana metrics. Never throws: telemetry must not
+// break map generation (for example if the migration has not been applied yet).
+function record_map_run(array $meta, int $latencyMs): void
+{
+    try {
+        $source = ($meta['source'] ?? '') === 'ai' ? 'ai' : 'fallback';
+        $provider = isset($meta['provider']) && is_string($meta['provider']) && $meta['provider'] !== ''
+            ? substr($meta['provider'], 0, 64)
+            : null;
+        $model = isset($meta['model']) && is_string($meta['model']) && $meta['model'] !== ''
+            ? substr($meta['model'], 0, 100)
+            : null;
+        $attempts = max(0, (int)($meta['attempts'] ?? 0));
+        $errors = is_array($meta['errors'] ?? null) ? count($meta['errors']) : 0;
+        $stmt = db()->prepare(
+            'INSERT INTO bc_map_runs (source, provider, model, attempts, latency_ms, error_count)
+             VALUES (?, ?, ?, ?, ?, ?)'
+        );
+        $stmt->execute([$source, $provider, $model, $attempts, max(0, $latencyMs), $errors]);
+    } catch (Throwable $e) {
+        error_log('battlecity metrics map_run: ' . $e->getMessage());
+    }
+}
