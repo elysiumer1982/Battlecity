@@ -127,6 +127,10 @@ export class Game {
     this.killed = 0;
     this.spawnTimer = 0.6;
     this.spawnIndex = 0;
+    // Pre-roll the 20-enemy roster so the HUD can show each remaining enemy's tank type.
+    this.enemyRoster = Array.from({ length: TOTAL_ENEMIES }, () => this.pickType());
+    this.remainingByType = { basic: 0, fast: 0, armor: 0 };
+    for (const type of this.enemyRoster) this.remainingByType[type] += 1;
     this.frozen = 0;
     this.shovelTimer = 0;
     this.shovelTiles = [];
@@ -832,6 +836,7 @@ export class Game {
     this.score += POINTS[e.type];
     this.killed += 1;
     this.totalKills += 1;
+    if (this.remainingByType && this.remainingByType[e.type] > 0) this.remainingByType[e.type] -= 1;
     this.emit("explode", { x: e.x + TANK / 2, y: e.y + TANK / 2, size: "tank", kind: e.type });
     if (e.drop) this.spawnPowerup();
   }
@@ -871,8 +876,8 @@ export class Game {
       this.spawnTimer = 0.2;
       return;
     }
+    const type = this.enemyRoster[this.spawned] || this.pickType();
     this.spawned += 1;
-    const type = this.pickType();
     this.enemies.push({
       type, team: "enemy", x, y, dir: 2, hp: HP[type], alive: true, moveTimer: 0,
       cooldown: 1 + this.rng() * 1.5, turn: 0.5, flash: 0, drop: DROP_AT.has(this.spawned),

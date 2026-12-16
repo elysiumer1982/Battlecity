@@ -21,6 +21,44 @@ const TANK_HALF = [
   "xxu..kkk",
 ];
 
+// FAST: slim chassis with 2px tracks and a long, thin 2px barrel (rows 0-2).
+const FAST_HALF = [
+  ".......g",
+  ".......g",
+  ".......g",
+  "xx..kkkg",
+  "xx.BBBgg",
+  "xx.BBhBg",
+  "xx.BBBcc",
+  "xx.BBdcc",
+  "xx.BBdch",
+  "xx.BBdch",
+  "xx.BBdcc",
+  "xx.BBBcc",
+  "xx.BBBBB",
+  "xx.BBbbb",
+  "xx..kkkk",
+];
+
+// ARMOR: heavy 4px tracks, wide blocky turret/armor plates and a short thick 4px barrel.
+const ARMOR_HALF = [
+  "......mm",
+  "......gg",
+  "....kkkk",
+  "xxxxBBcc",
+  "xxxxBccc",
+  "xxxxBccc",
+  "xxxxBchc",
+  "xxxxBchc",
+  "xxxxBcdc",
+  "xxxxBcdc",
+  "xxxxBccc",
+  "xxxxBccc",
+  "xxxxBBBB",
+  "xxxx.Bbb",
+  "xxxx..kk",
+];
+
 const EAGLE_HALF = [
   ".......k",
   "......kY",
@@ -60,8 +98,15 @@ function mirror(half) {
   return rows;
 }
 
-const TANK_UP = mirror(TANK_HALF).map((row) => [...row]);
-const EAGLE_UP = mirror(EAGLE_HALF).map((row) => [...row]);
+function buildUp(half) {
+  return mirror(half).map((row) => [...row]);
+}
+const TANK_UP = {
+  basic: buildUp(TANK_HALF),
+  fast: buildUp(FAST_HALF),
+  armor: buildUp(ARMOR_HALF),
+};
+const EAGLE_UP = buildUp(EAGLE_HALF);
 
 function rotate(grid, dir) {
   if (dir === 0) return grid;
@@ -120,7 +165,8 @@ export function tankSprite(type, dir, frame = 0, star = 0, hp = 1) {
         palette.m = "#ffffff";
       }
     }
-    const grid = rotate(animateTracks(TANK_UP, frame), dir);
+    const shape = type === "fast" || type === "armor" ? type : "basic";
+    const grid = rotate(animateTracks(TANK_UP[shape], frame), dir);
     return paint(grid, palette);
   });
 }
