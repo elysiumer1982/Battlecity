@@ -151,7 +151,16 @@ try {
   Write-Output "      deployed: $workerUrl"
 
   Write-Output "[2/4] Setting Worker secrets..."
-  [System.IO.File]::WriteAllText($secretsFile, (@{ GEMINI_API_KEY = $geminiKey; PROXY_TOKEN = $workerToken } | ConvertTo-Json -Compress), (New-Object System.Text.UTF8Encoding($false)))
+  $secretMap = @{ GEMINI_API_KEY = $geminiKey; PROXY_TOKEN = $workerToken }
+  $monitorTokenFile = Join-Path $repoRoot '.local\monitor-token.txt'
+  if (Test-Path $monitorTokenFile) {
+    $monitorToken = (Get-Content $monitorTokenFile -Raw).Trim()
+    if ($monitorToken) {
+      $secretMap['MONITOR_TOKEN'] = $monitorToken
+      $secretMap['MONITOR_URL'] = 'https://co542363.tw1.ru/battlecity/api/monitoring?action=report&period=week'
+    }
+  }
+  [System.IO.File]::WriteAllText($secretsFile, ($secretMap | ConvertTo-Json -Compress), (New-Object System.Text.UTF8Encoding($false)))
   Push-Location $WorkerDir
   try {
     $res = Invoke-Native $wranglerExe ($wranglerPrefix + @('secret', 'bulk', $secretsFile))
@@ -161,7 +170,7 @@ try {
     Pop-Location
     Remove-Item $secretsFile -Force -ErrorAction SilentlyContinue
   }
-  Write-Output '      secrets GEMINI_API_KEY and PROXY_TOKEN uploaded'
+  Write-Output '      secrets GEMINI_API_KEY and PROXY_TOKEN uploaded (plus MONITOR_TOKEN/MONITOR_URL when .local\monitor-token.txt exists)'
 
   Write-Output "[3/4] Verifying Worker..."
   $health = $null

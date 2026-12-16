@@ -401,3 +401,27 @@ Validation
   scrape missing, high fallback share, high latency) in `docs/grafana/README.md`; linked from
   README/HOSTING. JSON validated (18 panels, unique ids, all queries use `${DS_PROMETHEUS}`,
   grid within 24 columns).
+- M24: done (API/backend only, no APK rebuild). Per-model-request monitoring for BattleCity:
+  migration `004_model_monitoring.sql` (`bc_model_requests`, `bc_tool_calls`, `bc_monitor_alerts`,
+  `bc_monitor_notifications`); `survival_call_ai` records every attempt with provider/model,
+  attempt/retry flags, status/error type/message/HTTP status, duration_ms, prompt/completion/total/
+  reasoning tokens and estimated USD cost (configurable pricing; `gemini-3.5-flash-lite`
+  $0.10/$0.40 per 1M, monthly budget $60 as Go-plan-style hint); MCP `tools/call` records every
+  tool name (create/validate/get prompt/unknown) with ok/error and duration. Bearer-protected
+  `GET/POST /api/monitoring` actions: `summary` (totals, error/retry rates, tokens, cost,
+  budget, by_provider/model, errors_by_type, tool_calls, top 10 expensive, top 10 slowest,
+  recent errors), `status`, `report`, `check_alerts`, `notifications`, `test_email`, `pricing`.
+  Immediate alerts are evaluated after each model request (error spike: >50% errors with >=2
+  requests in 60m, cooldown 60m; monthly budget overrun, cooldown 24h) and logged/marked in
+  `bc_monitor_alerts`; report/alert email transport supports Resend relay/SMTP/generic JSON/PHP
+  mail with UTF-8 formatted report. Cloudflare Worker got `scheduled()` + cron `0 9 * * 1`
+  (Monday 09:00 UTC) with `MONITOR_URL`/`MONITOR_TOKEN` secrets calling `action=report&period=week`.
+  Agent access: TestProject `/ai/index.php` added local tool `get_battlecity_monitoring`
+  (`battlecity_monitor` config) that calls the monitoring API over HTTPS with the Bearer token
+  for period/from/to summaries; deployed live. Verified live: 401 no/wrong token, 200 summary,
+  real API + MCP map calls produced 4 model requests (3 ok, 1 http error, 2 retries, 3959 tokens,
+  cost $0.000521), 3 tool calls with counts/errors, dry-run alerts detected synthetic error spike
+  (55.6% / 60m) and budget overrun ($70 > $60) and synthetic rows were removed, notification and
+  report dry-run outputs valid UTF-8. Known limitation: shared-host PHP `mail()`/sendmail proxy
+  returns permission denied, so actual email delivery awaits a Resend API key or SMTP app password
+  in `monitoring.email`; until then sends are logged as failed notifications (`ok=0`).

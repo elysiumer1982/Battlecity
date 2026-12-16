@@ -148,7 +148,13 @@ PHP API exposes a small Prometheus-format exporter and Grafana Cloud scrapes it:
   `api/src/Maps.php`), the migration, and `api/config.php`'s `metrics` block; the web client and
   APK do not need rebuilding. When updating an existing host, deploy the API files atomically over
   FTP, add `metrics.token` to its config, apply pending migrations, then check:
-  `GET /api/metrics` -> 401 without token, 200 + `battlecity_db_up 1` with the token.
+  `GET /api/metrics` -> 401 without token, 200 + `battlecity_db_up 1` with the token. For model
+  monitoring (`docs/MONITORING.md`), deploy `api/src/Monitor.php` + updated `api/index.php`,
+  `api/mcp.php`, `api/src/Maps.php`, add `monitoring.token`/email/pricing to the config, apply
+  `004_model_monitoring.sql`, then verify `/api/monitoring?action=summary` returns 401 without the
+  token and 200 with it; deploy the Cloudflare Worker cron `0 9 * * 1` (Monday 09:00 UTC) with
+  `MONITOR_URL`/`MONITOR_TOKEN` secrets and configure `monitoring.email` (Resend/SMTP; host
+  `mail()` is blocked).
 - Dashboard: import `docs/grafana/battlecity-dashboard.json` in Grafana (**Dashboards -> New ->
   Import**) and pick the stack's `grafanacloud-<stack>-prom` datasource. It contains 18 panels
   (uptime/DB, users/sessions, scores/mode/24h/max, migrations, AI map runs/fallback/latency/
@@ -176,7 +182,10 @@ Whenever a feature changes what is deployed, update the pipeline and this docume
   `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `MISTRAL_API_KEY`,
   `SAMBANOVA_API_KEY` and optional `MAP_AI_URL/KEY/MODEL`),
   `mcp` (bearer token from `MCP_TOKEN` for `/api/mcp.php`), `metrics` (bearer token from
-  `METRICS_TOKEN` for the Grafana Cloud Prometheus endpoint `GET /api/metrics`). If a new feature needs another secret,
+  `METRICS_TOKEN` for the Grafana Cloud Prometheus endpoint `GET /api/metrics`), `monitoring`
+  (`MONITOR_TOKEN`, `MONITOR_EMAIL`, `MONITOR_BUDGET_USD`, optional `MONITOR_RESEND_KEY` for the
+  per-model monitoring API, agent access, weekly report and immediate alerts — see
+  `docs/MONITORING.md`). If a new feature needs another secret,
   add it to `deploy.env.example` and this list at the same time.
 - **New CORS origins / client origins**: update the default origin list and `deploy.env.example`.
 - **New client-side endpoints or host path assumptions**: keep the web client using relative

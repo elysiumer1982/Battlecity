@@ -88,4 +88,49 @@ return [
     'metrics' => [
         'token' => '',
     ],
+    // Per-model-request monitoring API (GET/POST /api/monitoring), agent access and email
+    // reports/alerts. 'pricing' is USD per 1M tokens (estimated cost; free/local models can be 0).
+    'monitoring' => [
+        'token' => '',
+        'budget_usd' => 60.0,
+        'currency' => 'USD',
+        'timezone' => 'UTC',
+        'default_pricing' => ['prompt_per_million' => 0.0, 'completion_per_million' => 0.0],
+        'pricing' => [
+            'gemini-3.5-flash-lite' => ['prompt_per_million' => 0.10, 'completion_per_million' => 0.40],
+        ],
+        'email' => [
+            'to' => '',
+            'from' => 'BattleCity Monitor <noreply@co542363.tw1.ru>',
+            // auto: smtp (when host is set) -> relay (resend/api key or url) -> PHP mail().
+            // Shared-host PHP mail() is often blocked; use provider=relay with a Resend key or
+            // provider=smtp (for example Gmail app password on smtp.gmail.com:587, tls).
+            'provider' => 'auto',
+            'smtp' => [
+                'host' => '',
+                'port' => 587,
+                'username' => '',
+                'password' => '',
+                'encryption' => 'tls',
+                'timeout' => 10,
+            ],
+            'relay' => [
+                // type=resend posts to https://api.resend.com/emails with Authorization: Bearer
+                // <token> (from must be onboarding@resend.dev for the account owner's email or a
+                // verified domain sender); type=json posts {to,from,subject,text} to url;
+                // type=formsubmit posts to https://formsubmit.co/ajax/<to>.
+                'type' => 'resend',
+                'url' => '',
+                'token' => '',
+            ],
+        ],
+        'alerts' => [
+            'enabled' => true,
+            'error_window_minutes' => 60,
+            'error_min_requests' => 2,
+            'error_rate_threshold' => 0.5,
+            'error_cooldown_minutes' => 60,
+            'budget_cooldown_minutes' => 1440,
+        ],
+    ],
 ];

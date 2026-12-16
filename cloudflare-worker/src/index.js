@@ -25,6 +25,26 @@ function timingSafeEqual(a, b) {
 }
 
 export default {
+  // Weekly monitoring report: Cron Trigger "0 9 * * 1" (Monday 09:00 UTC) calls the
+  // BattleCity monitoring report endpoint, which emails the summary via the host.
+  async scheduled(event, env) {
+    const url = (env.MONITOR_URL || "").trim();
+    const token = (env.MONITOR_TOKEN || "").trim();
+    if (!url || !token) return;
+    try {
+      await fetch(url, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/json",
+          "User-Agent": "BattleCity-Monitor-Cron/1.0",
+        },
+      });
+    } catch (err) {
+      console.log("battlecity monitoring report failed", String(err));
+    }
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
