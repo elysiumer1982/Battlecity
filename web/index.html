@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BattleCity</title>
-  <link rel="stylesheet" href="css/style.css?v=0.7.0">
+  <link rel="stylesheet" href="css/style.css?v=0.8.0">
 </head>
 <body class="in-menu">
   <main>
@@ -15,15 +15,21 @@
     </div>
     <canvas id="screen" width="256" height="240" aria-label="BattleCity game"></canvas>
     <div id="touch" hidden>
-      <div class="dpad">
-        <button data-dir="0" aria-label="Up">&#9650;</button>
-        <button data-dir="3" aria-label="Left">&#9664;</button>
-        <button data-dir="1" aria-label="Right">&#9654;</button>
-        <button data-dir="2" aria-label="Down">&#9660;</button>
+      <div class="touch-left">
+        <div id="ally-mode" hidden>
+          <button type="button" data-ally-mode="attack" aria-pressed="true">ATTACK</button>
+          <button type="button" data-ally-mode="defend" aria-pressed="false">DEFENCE</button>
+        </div>
+        <div class="dpad">
+          <button data-dir="0" aria-label="Up">&#9650;</button>
+          <button data-dir="3" aria-label="Left">&#9664;</button>
+          <button data-dir="1" aria-label="Right">&#9654;</button>
+          <button data-dir="2" aria-label="Down">&#9660;</button>
+        </div>
       </div>
       <button class="fire" data-fire aria-label="Fire">FIRE</button>
     </div>
-    <p class="keys">Arrows / WASD move &middot; Space fire &middot; P pause &middot; M mute &middot; V vibration &middot; Enter restart</p>
+    <p class="keys">Arrows / WASD move &middot; Space fire &middot; P pause &middot; T ally mode &middot; M mute &middot; V vibration &middot; Enter restart</p>
     <section id="account">
       <form id="auth-form" autocomplete="on">
         <input id="username" name="username" placeholder="username" maxlength="20" autocomplete="username">
@@ -43,6 +49,6 @@
     </section>
   </main>
   <script src="config.js"></script>
-  <script type="module" src="js/main.js?v=0.7.0"></script>
+  <script type="module" src="js/main.js?v=0.8.0"></script>
 </body>
 </html>

@@ -10,7 +10,7 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.7.0`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.7.0.apk>
+- Direct APK (`v0.8.0`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.8.0.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). From `v0.5.0` on the APK is
 signed with a stable release key, so newer versions install straight over older ones. Builds up to
@@ -34,8 +34,12 @@ opens the second-level menu: **1 PLAYER**, **2 PLAYERS (AI CO-OP)**, **BACK**.
   clear 20 enemies to get the next map. Scores are submitted with `mode=survival` and shown as
   `SV<stage>` on the board.
 - **1 PLAYER / 2 PLAYERS (AI CO-OP)**: solo run with 3 lives, or a second blue tank driven by the
-  AI that fights alongside you, chases/shoots the nearest enemy, guards the eagle and respawns on
-  its own (3 lives each, shared score).
+  AI that fights alongside you and respawns on its own (3 lives each, shared score). Above the
+  touch D-pad (or with `T` on a keyboard) you can switch the ally between **ATTACK** and
+  **DEFENCE**: in ATTACK the ally rushes the nearest enemy and grabs power-ups when they appear,
+  breaking bricks on its route; in DEFENCE it holds a guard cell beside the eagle, intercepts
+  enemies approaching the base, and body-blocks shells aimed at the eagle or its brick ring even
+  if that costs a life. The choice persists between runs.
 - **HELP**: three pages — modes (Campaign/Survival descriptions), all five power-ups (Star,
   Helmet, Clock, Grenade, Shovel) and all three enemy tank types (Basic, Fast, Armor).
 - **OPTIONS**: sound on/off and vibration on/off (the vibration row shows `N/A` when the browser
@@ -61,8 +65,10 @@ returns to the previous screen; in Options `Enter` toggles the row. The menu is 
 sign-in form and the leaderboard are shown there. In a game they are hidden, the on-screen D-pad
 and FIRE appear on touch devices, and three buttons sit right above the map: **EXIT** (back to the
 menu), **PAUSE/RESUME** (same as `P`) and **HELP** (opens the Help pages as an overlay with the
-game frozen; BACK returns to the same game and resumes it). In game: arrows / WASD move,
-`Space` fire, `P` pause, `M` mute, `V` vibration, `Enter` restart (returns to the menu).
+game frozen; BACK returns to the same game and resumes it). In co-op, **ATTACK** / **DEFENCE**
+buttons sit above the D-pad on touch devices (`T` toggles the same modes on keyboard). In game:
+arrows / WASD move, `Space` fire, `P` pause, `M` mute, `V` vibration, `Enter` restart (returns
+to the menu).
 
 Planning docs: [`docs/STACK_ANALYSIS.md`](docs/STACK_ANALYSIS.md), [`docs/PLAN.md`](docs/PLAN.md), [`docs/API.md`](docs/API.md).
 
@@ -124,7 +130,7 @@ transaction and deletes both temporary scripts afterwards. Re-running is safe.
 Optional post-install hooks (need `GITHUB_TOKEN` in `deploy.env`):
 - `-UpdateApiBaseUrl` sets the repository variable `API_BASE_URL` to the new
   `<PUBLIC_URL>/api/`;
-- `-ReleaseTag v0.7.0` also creates that git tag on the current `main` commit, so GitHub Actions
+- `-ReleaseTag v0.8.0` also creates that git tag on the current `main` commit, so GitHub Actions
   publishes a release-signed APK that points at the new API (push `main` first).
 
 The full pipeline description, verification checklist and the maintenance rule for future

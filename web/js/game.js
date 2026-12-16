@@ -42,6 +42,9 @@ export const HELP = {
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const SOLID_TANK = new Set(["B", "S", "W", "E"]);
 const SOLID_BULLET = new Set(["B", "S", "E"]);
+const BASE_RING_SET = new Set(BASE_RING.map(([r, c]) => r * GRID + c));
+// Safe places for the defence-mode ally to wait beside the eagle (outside the brick ring).
+const ALLY_GUARD_CELLS = [[10, 6], [10, 5], [10, 7], [9, 6], [11, 3], [11, 9], [12, 3], [12, 9]];
 
 function hits(x1, y1, s1, x2, y2, s2) {
   return x1 < x2 + s2 && x1 + s1 > x2 && y1 < y2 + s2 && y1 + s1 > y2;
@@ -53,6 +56,7 @@ export class Game {
     this.rng = rng;
     this.mode = "solo";
     this.playMode = "campaign";
+    this.allyMode = "attack"; // "attack" (rush enemies and bonuses) | "defend" (guard the eagle)
     this.survivalRows = null;
     this.nextSurvivalMap = null;
     this.events = [];
@@ -72,6 +76,19 @@ export class Game {
 
   setNextSurvivalMap(rows) {
     if (Array.isArray(rows) && rows.length) this.nextSurvivalMap = rows;
+  }
+
+  setAllyMode(mode) {
+    this.allyMode = mode === "defend" ? "defend" : "attack";
+    const a = this.ally;
+    if (a) {
+      a.path = [];
+      a.stepCell = null;
+      a.goal = null;
+      a.goalKey = "";
+      a.pathTimer = 0;
+    }
+    return this.allyMode;
   }
 
   emit(type, data = {}) {
@@ -125,6 +142,7 @@ export class Game {
       x: spawn.col * TILE, y: spawn.row * TILE,
       dir: 0, star: 0, shield: 0, alive: true, cooldown: 0, moveTimer: 0, hp: 1,
       think: 0, stuck: 0, detour: 0, detourDir: 0, respawnTimer: 0, slide: 0, slideDir: 0,
+      path: [], stepCell: null, goal: null, goalKey: "", pathTimer: 0,
     };
   }
 
@@ -219,47 +237,290 @@ export class Game {
     if (input.fire && p.cooldown <= 0 && this.fire(p)) p.cooldown = 0.35;
   }
 
-  // The co-op partner: chase the closest enemy, line up on an axis, fire. It backs
-  // off the eagle when the field is clear and sidesteps when a wall blocks the path.
+  // The co-op partner. Two behaviours selectable with ATTACK / DEFENCE:
+  //   attack - rush the nearest power-up (if any), otherwise the nearest enemy, breaking bricks
+  //            on the path, firing as soon as an enemy is in line;
+  //   defend - stay beside the eagle, rush enemies that approach the base, and throw the tank in
+  //            front of enemy shells aimed at the eagle/base wall even if that costs a life.
   updateAlly(dt) {
     const a = this.ally;
     if (!a.alive) return;
     if (a.cooldown > 0) a.cooldown -= dt;
-    if (a.detour > 0) a.detour -= dt;
-
-    const target = this.closestEnemy(a);
+    if (a.pathTimer > 0) a.pathTimer -= dt;
     a.think -= dt;
-    if (a.think <= 0 || !target) a.think = 0.15;
 
-    if (a.detour > 0) {
-      a.dir = a.detourDir;
-    } else if (target) {
-      const dx = target.x - a.x;
-      const dy = target.y - a.y;
-      if (Math.abs(dy) < TILE * 0.6) a.dir = dx > 0 ? 1 : 3;
-      else if (Math.abs(dx) < TILE * 0.6) a.dir = dy > 0 ? 2 : 0;
-      else a.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
-    } else {
-      // No enemies on the field: sit next to the eagle instead of wandering off.
-      const bx = EAGLE.col * TILE, by = EAGLE.row * TILE;
-      if (Math.abs(a.x - bx) > TILE * 1.5) a.dir = a.x > bx ? 3 : 1;
-      else if (Math.abs(a.y - by) > TILE * 1.5) a.dir = a.y > by ? 0 : 2;
-    }
-
-    const moved = this.driveTank(a, a.dir, dt);
-    if (!moved && !target) a.dir = (a.dir + 1 + Math.floor(this.rng() * 3)) % 4;
-    if (!moved && target) {
-      a.stuck += dt;
-      if (a.stuck > 0.25) {
-        a.detour = 0.6;
-        a.detourDir = (a.dir + (this.rng() < 0.5 ? 1 : 3)) % 4;
-        a.stuck = 0;
+    // A bullet block goal is refreshed every frame because the shell moves.
+    if (this.allyMode === "defend") {
+      const block = this.allyBulletIntercept(a);
+      if (block) {
+        a.goal = block;
+        a.pathTimer = Math.min(a.pathTimer, 0.05);
+      } else if (a.think <= 0 || !a.goal || a.goal.kind === "block") {
+        a.think = 0.2;
+        a.goal = this.chooseAllyGoal(a);
       }
-    } else {
-      a.stuck = 0;
+    } else if (a.think <= 0 || !a.goal) {
+      a.think = 0.2;
+      a.goal = this.chooseAllyGoal(a);
+    }
+    if (!a.goal) a.goal = this.allyGuardGoal(a);
+
+    const alignedHere = !a.stepCell
+      ? { r: Math.round(a.y / TILE), c: Math.round(a.x / TILE) }
+      : { r: a.stepCell.r, c: a.stepCell.c };
+    const atGoal = !a.stepCell && alignedHere.r === a.goal.r && alignedHere.c === a.goal.c;
+    const goalKey = `${a.goal.kind}:${a.goal.r},${a.goal.c}`;
+    const needPath = !atGoal && (a.goalKey !== goalKey || a.pathTimer <= 0 || (!a.stepCell && a.path.length === 0));
+
+    if (needPath) {
+      const path = this.allyPathFind(alignedHere, a.goal, true);
+      a.pathTimer = 0.35;
+      if (path) {
+        a.goalKey = goalKey;
+        if (a.path.length === 0 || a.goalKey === goalKey) {
+          if (a.stepCell) {
+            a.path = path;
+          } else if (path.length > 0) {
+            a.stepCell = path[0];
+            a.path = path.slice(1);
+          } else {
+            a.path = [];
+          }
+        }
+      } else if (!a.stepCell) {
+        a.goal = null;
+        a.path = [];
+      }
     }
 
-    if (a.cooldown <= 0 && target && this.linedUp(a, target) && this.fire(a)) a.cooldown = 0.5;
+    // Advance one tile-aligned waypoint at a time.
+    if (a.stepCell) {
+      const tx = a.stepCell.c * TILE;
+      const ty = a.stepCell.r * TILE;
+      const dx = tx - a.x;
+      const dy = ty - a.y;
+      if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) {
+        a.x = tx;
+        a.y = ty;
+        a.stepCell = a.path.length ? a.path.shift() : null;
+        a.stuck = 0;
+      } else {
+        a.dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
+        const remaining = Math.abs(dx) + Math.abs(dy);
+        const step = Math.min(SPEED.ally * dt, remaining);
+        const moved = this.moveTank(a, step);
+        if (moved) {
+          a.stuck = 0;
+          if (Math.abs(tx - a.x) < 0.03 && Math.abs(ty - a.y) < 0.03) {
+            a.x = tx;
+            a.y = ty;
+            a.stepCell = a.path.length ? a.path.shift() : null;
+          }
+        } else {
+          a.stuck += dt;
+          const nextTile = this.grid[a.stepCell.r][a.stepCell.c];
+          if (nextTile === "B" && a.cooldown <= 0 && this.allyShotSafe(a, a.dir) && this.fire(a)) {
+            a.cooldown = this.allyMode === "attack" ? 0.35 : 0.45;
+          }
+          if (a.stuck > 0.45) {
+            a.stuck = 0;
+            a.pathTimer = 0;
+            a.goal = null;
+          }
+        }
+      }
+    }
+
+    // Fire at any enemy lined up with the barrel (never through the eagle/base wall).
+    if (a.cooldown <= 0 && this.allyShotSafe(a, a.dir)) {
+      const inLine = this.enemies.some((e) => e.alive && this.linedUp(a, e));
+      if (inLine && this.fire(a)) a.cooldown = this.allyMode === "attack" ? 0.35 : 0.45;
+    }
+  }
+
+  // Dijkstra on the 13x13 tile grid. Steel/water/eagle block; bricks cost extra and can be
+  // included when breakBricks is true (never the bricks that protect the eagle).
+  allyPathFind(start, goal, breakBricks) {
+    if (start.r === goal.r && start.c === goal.c) return [];
+    const n = GRID * GRID;
+    const dist = new Array(n).fill(Infinity);
+    const prev = new Array(n).fill(-1);
+    const done = new Array(n).fill(false);
+    const startIdx = start.r * GRID + start.c;
+    const goalIdx = goal.r * GRID + goal.c;
+    dist[startIdx] = 0;
+    for (let iter = 0; iter < n; iter++) {
+      let u = -1;
+      let best = Infinity;
+      for (let i = 0; i < n; i++) {
+        if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
+      }
+      if (u === -1 || u === goalIdx) break;
+      done[u] = true;
+      const ur = Math.floor(u / GRID);
+      const uc = u % GRID;
+      for (let d = 0; d < 4; d++) {
+        const nr = ur + DIRS[d][1];
+        const nc = uc + DIRS[d][0];
+        if (nr < 0 || nc < 0 || nr >= GRID || nc >= GRID) continue;
+        const ch = this.grid[nr][nc];
+        const idx = nr * GRID + nc;
+        if (ch === "S" || ch === "W" || ch === "E") continue;
+        if (ch === "B" && (!breakBricks || BASE_RING_SET.has(idx))) continue;
+        const cost = ch === "B" ? 4 : 1;
+        if (dist[u] + cost < dist[idx]) {
+          dist[idx] = dist[u] + cost;
+          prev[idx] = u;
+        }
+      }
+    }
+    if (dist[goalIdx] === Infinity) return null;
+    const cells = [];
+    let cur = goalIdx;
+    while (cur !== -1 && cur !== startIdx) {
+      cells.push({ r: Math.floor(cur / GRID), c: cur % GRID });
+      cur = prev[cur];
+    }
+    cells.reverse();
+    return cells;
+  }
+
+  allyShotSafe(a, dir) {
+    const [dx, dy] = DIRS[dir];
+    const x0 = a.x + TANK / 2;
+    const y0 = a.y + TANK / 2;
+    const seen = new Set();
+    for (let step = 0; step <= GRID * TILE * 2; step += 4) {
+      const px = x0 + dx * step;
+      const py = y0 + dy * step;
+      if (px < 0 || py < 0 || px >= FIELD || py >= FIELD) return true;
+      const c = Math.floor(px / TILE);
+      const r = Math.floor(py / TILE);
+      const idx = r * GRID + c;
+      if (seen.has(idx)) continue;
+      seen.add(idx);
+      const ch = this.grid[r][c];
+      if (ch === "E") return false;
+      if (ch === "B" && BASE_RING_SET.has(idx)) return false;
+      if (ch === "B" || ch === "S") return true;
+    }
+    return true;
+  }
+
+  // True when an enemy shell is heading for the eagle or its brick ring.
+  allyBulletThreatensBase(b) {
+    const [dx, dy] = DIRS[b.dir];
+    const x0 = b.x + BULLET / 2;
+    const y0 = b.y + BULLET / 2;
+    const seen = new Set();
+    const cells = [];
+    for (let step = 0; step <= GRID * TILE * 2; step += 3) {
+      const px = x0 + dx * step;
+      const py = y0 + dy * step;
+      if (px < 0 || py < 0 || px >= FIELD || py >= FIELD) return null;
+      const c = Math.floor(px / TILE);
+      const r = Math.floor(py / TILE);
+      const idx = r * GRID + c;
+      if (seen.has(idx)) continue;
+      seen.add(idx);
+      const ch = this.grid[r][c];
+      if (ch === "E") return { cells };
+      if (ch === "B") return BASE_RING_SET.has(idx) ? { cells } : null;
+      if (ch === "S") return null;
+      cells.push({ r, c });
+    }
+    return null;
+  }
+
+  allyBulletIntercept(a) {
+    const start = a.stepCell ? { ...a.stepCell } : { r: Math.round(a.y / TILE), c: Math.round(a.x / TILE) };
+    for (const b of this.bullets) {
+      if (b.dead || b.owner.team !== "enemy") continue;
+      const threat = this.allyBulletThreatensBase(b);
+      if (!threat) continue;
+      let chosen = null;
+      let chosenTime = Infinity;
+      let late = null;
+      let lateIdx = -1;
+      for (let i = 0; i < threat.cells.length; i++) {
+        const cell = threat.cells[i];
+        const idx = cell.r * GRID + cell.c;
+        if (BASE_RING_SET.has(idx)) continue;
+        if (!".TI".includes(this.grid[cell.r][cell.c])) continue;
+        if (cell.r === start.r && cell.c === start.c) return { r: cell.r, c: cell.c, kind: "block" };
+        const path = this.allyPathFind(start, cell, true);
+        if (!path) continue;
+        const allyTime = (path.length * TILE) / 44;
+        const bulletTime = (i * TILE) / Math.max(50, b.speed);
+        if (allyTime <= bulletTime + 0.35) {
+          if (allyTime < chosenTime) {
+            chosenTime = allyTime;
+            chosen = { r: cell.r, c: cell.c, kind: "block" };
+          }
+        } else if (i > lateIdx) {
+          lateIdx = i;
+          late = { r: cell.r, c: cell.c, kind: "block" };
+        }
+      }
+      return chosen || late;
+    }
+    return null;
+  }
+
+  mostThreateningEnemy(a) {
+    let best = null;
+    let bestScore = Infinity;
+    const ar = Math.round(a.y / TILE);
+    const ac = Math.round(a.x / TILE);
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const er = Math.round(e.y / TILE);
+      const ec = Math.round(e.x / TILE);
+      const dEagle = Math.abs(er - EAGLE.row) + Math.abs(ec - EAGLE.col);
+      if (dEagle > 6 && er < 8) continue;
+      const score = dEagle * 1000 + Math.abs(er - ar) + Math.abs(ec - ac);
+      if (score < bestScore) {
+        bestScore = score;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  allyGuardGoal(a) {
+    const start = a.stepCell ? { ...a.stepCell } : { r: Math.round(a.y / TILE), c: Math.round(a.x / TILE) };
+    for (const [r, c] of ALLY_GUARD_CELLS) {
+      if (!".TI".includes(this.grid[r][c])) continue;
+      if (start.r === r && start.c === c) return { r, c, kind: "guard" };
+      if (this.allyPathFind(start, { r, c }, true)) return { r, c, kind: "guard" };
+    }
+    return { r: EAGLE.row, c: EAGLE.col, kind: "guard" };
+  }
+
+  chooseAllyGoal(a) {
+    if (this.allyMode === "defend") {
+      const threat = this.mostThreateningEnemy(a);
+      if (threat) {
+        return { r: Math.round(threat.y / TILE), c: Math.round(threat.x / TILE), kind: "enemy" };
+      }
+      return this.allyGuardGoal(a);
+    }
+    if (this.powerups.length > 0) {
+      let best = null;
+      let bestDist = Infinity;
+      const ar = Math.round(a.y / TILE);
+      const ac = Math.round(a.x / TILE);
+      for (const pu of this.powerups) {
+        const r = Math.round(pu.y / TILE);
+        const c = Math.round(pu.x / TILE);
+        const d = Math.abs(r - ar) + Math.abs(c - ac);
+        if (d < bestDist) { bestDist = d; best = { r, c, kind: "powerup" }; }
+      }
+      if (best) return best;
+    }
+    const enemy = this.closestEnemy(a);
+    if (enemy) return { r: Math.round(enemy.y / TILE), c: Math.round(enemy.x / TILE), kind: "enemy" };
+    return this.allyGuardGoal(a);
   }
 
   closestEnemy(t) {
@@ -313,6 +574,11 @@ export class Game {
     tank.detour = 0;
     tank.respawnTimer = 0;
     tank.slide = 0;
+    tank.path = [];
+    tank.stepCell = null;
+    tank.goal = null;
+    tank.goalKey = "";
+    tank.pathTimer = 0;
     return true;
   }
 
