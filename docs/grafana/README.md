@@ -33,9 +33,20 @@ filter on a hardcoded `job` label (Metrics Endpoint labels series with
 - **Map Attempts & Errors** from `battlecity_map_attempts_total` / `battlecity_map_errors_total`.
 - **Score Submissions (last 24h)** time series.
 - **Time Since Last Score** and **Time Since Last Registration** stat tiles.
+- **AI Model Requests by Provider** (`battlecity_model_requests_total{provider,status}`) and
+  **AI Model Avg Latency (ms)** (`battlecity_model_duration_ms_total` /
+  `battlecity_model_requests_total`).
+- **AI Model Cost (USD)** (`battlecity_model_cost_usd_total`) and **AI Model Tokens**
+  (`battlecity_model_prompt_tokens_total` + `battlecity_model_completion_tokens_total`).
+- **MCP Tool Calls Total** / **MCP Tool Errors Total** (`battlecity_mcp_tool_calls_total`).
+- **MCP Tool Calls by Tool** (`sum by (tool, status) (battlecity_mcp_tool_calls_total)`) and
+  **MCP Tool Avg Latency (ms)** (`battlecity_mcp_tool_duration_ms_total` /
+  `battlecity_mcp_tool_calls_total`).
 
 The `battlecity_map_*` series appear once at least one survival map has been generated after
-migration `003_metrics.sql`; until then those panels show 0 or no data.
+migration `003_metrics.sql`; the AI model (`battlecity_model_*`) and MCP tool
+(`battlecity_mcp_tool_*`) series appear after migration `004_model_monitoring.sql` and the first
+recorded request/tool call. The dashboard contains 26 panels (18 base + 8 AI model/MCP panels).
 
 ## Suggested alert rules (Grafana Cloud Alerting)
 
@@ -60,4 +71,5 @@ appropriate notification policy.
 
 - Metrics exporter and token setup: `docs/HOSTING.md` ("Grafana Cloud monitoring").
 - Exporter code: `api/index.php` (`handle_metrics`), `api/src/Db.php` (`record_map_run`),
-  `api/src/Maps.php` (`generate_survival_map`), migration `db/migrations/003_metrics.sql`.
+  `api/src/Maps.php` (`generate_survival_map`), `api/src/Monitor.php` (per-request monitoring),
+  migrations `db/migrations/003_metrics.sql` and `004_model_monitoring.sql`.

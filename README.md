@@ -61,7 +61,8 @@ Cloud's Metrics Endpoint integration scrapes it every minute; the setup is descr
 [`docs/HOSTING.md`](docs/HOSTING.md), and a ready-to-import Grafana dashboard + alert rule
 examples live in [`docs/grafana/`](docs/grafana/). Per-model-request monitoring (tokens, estimated
 cost, latency, errors/retries, MCP tool calls), the agent tool and weekly email report/immediate
-alerts are documented in [`docs/MONITORING.md`](docs/MONITORING.md); a 58-second demo video is at
+alerts are documented in [`docs/MONITORING.md`](docs/MONITORING.md); a 62-second demo video
+(including the Grafana Cloud dashboard) is at
 [`docs/media/battlecity-monitoring.mp4`](docs/media/battlecity-monitoring.mp4).
 
 Enemy tanks have distinct silhouettes as well as colors: Basic has a standard hull, Fast has

@@ -331,6 +331,77 @@ function handle_metrics(): void
         $metric('battlecity_map_attempts_total', 'AI attempts used for survival map generations.', 'counter', $runs['attempts']);
         $metric('battlecity_map_latency_ms_total', 'Total latency of survival map generations in milliseconds.', 'counter', $runs['latency']);
         $metric('battlecity_map_errors_total', 'Errors logged during survival map generations.', 'counter', $runs['errors']);
+
+        // Per-model-request metrics and MCP tool calls (migration 004). Every query is guarded so
+        // an older host without the monitoring tables still serves the base metrics.
+        $model = [
+            'requests' => [], 'retries' => [], 'prompt_tokens' => [], 'completion_tokens' => [],
+            'cost_usd' => [], 'duration_ms' => [], 'errors' => [],
+        ];
+        $toolCalls = ['calls' => [], 'duration_ms' => []];
+        try {
+            $rows = $pdo->query(
+                "SELECT COALESCE(provider, '') AS provider, COALESCE(model, '') AS model,
+                        status, COUNT(*) AS requests
+                 FROM bc_model_requests GROUP BY provider, model, status"
+            )->fetchAll();
+            foreach ($rows as $row) {
+                $labels = 'provider="' . prom_label((string)$row['provider'])
+                    . '",model="' . prom_label((string)$row['model'])
+                    . '",status="' . prom_label((string)$row['status']) . '"';
+                $model['requests'][] = [$labels, (int)$row['requests']];
+            }
+            $rows = $pdo->query(
+                "SELECT COALESCE(provider, '') AS provider, COALESCE(model, '') AS model,
+                        COALESCE(SUM(is_retry = 1), 0) AS retries,
+                        COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
+                        COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
+                        COALESCE(SUM(cost_usd), 0) AS cost_usd,
+                        COALESCE(SUM(duration_ms), 0) AS duration_ms
+                 FROM bc_model_requests GROUP BY provider, model"
+            )->fetchAll();
+            foreach ($rows as $row) {
+                $labels = 'provider="' . prom_label((string)$row['provider'])
+                    . '",model="' . prom_label((string)$row['model']) . '"';
+                $model['retries'][] = [$labels, (int)$row['retries']];
+                $model['prompt_tokens'][] = [$labels, (int)$row['prompt_tokens']];
+                $model['completion_tokens'][] = [$labels, (int)$row['completion_tokens']];
+                $model['cost_usd'][] = [$labels, sprintf('%.6F', (float)$row['cost_usd'])];
+                $model['duration_ms'][] = [$labels, (int)$row['duration_ms']];
+            }
+            $rows = $pdo->query(
+                "SELECT COALESCE(error_type, 'unknown') AS error_type, COUNT(*) AS count
+                 FROM bc_model_requests WHERE status = 'error' GROUP BY error_type"
+            )->fetchAll();
+            foreach ($rows as $row) {
+                $model['errors'][] = ['error_type="' . prom_label((string)$row['error_type']) . '"', (int)$row['count']];
+            }
+        } catch (Throwable $e) {
+            error_log('battlecity metrics model_requests: ' . $e->getMessage());
+        }
+        try {
+            $rows = $pdo->query(
+                "SELECT tool, ok, COUNT(*) AS calls, COALESCE(SUM(duration_ms), 0) AS duration_ms
+                 FROM bc_tool_calls GROUP BY tool, ok"
+            )->fetchAll();
+            foreach ($rows as $row) {
+                $labels = 'tool="' . prom_label((string)$row['tool'])
+                    . '",status="' . (!empty($row['ok']) ? 'ok' : 'error') . '"';
+                $toolCalls['calls'][] = [$labels, (int)$row['calls']];
+                $toolCalls['duration_ms'][] = [$labels, (int)$row['duration_ms']];
+            }
+        } catch (Throwable $e) {
+            error_log('battlecity metrics tool_calls: ' . $e->getMessage());
+        }
+        $metric('battlecity_model_requests_total', 'AI model requests by provider, model and status.', 'counter', $model['requests']);
+        $metric('battlecity_model_retries_total', 'AI model request retries by provider and model.', 'counter', $model['retries']);
+        $metric('battlecity_model_prompt_tokens_total', 'Prompt tokens sent to AI models.', 'counter', $model['prompt_tokens']);
+        $metric('battlecity_model_completion_tokens_total', 'Completion tokens returned by AI models.', 'counter', $model['completion_tokens']);
+        $metric('battlecity_model_cost_usd_total', 'Estimated AI model cost in USD by provider and model.', 'counter', $model['cost_usd']);
+        $metric('battlecity_model_duration_ms_total', 'Total AI model request duration in milliseconds.', 'counter', $model['duration_ms']);
+        $metric('battlecity_model_errors_total', 'Failed AI model requests by error type.', 'counter', $model['errors']);
+        $metric('battlecity_mcp_tool_calls_total', 'MCP tool calls by tool and status.', 'counter', $toolCalls['calls']);
+        $metric('battlecity_mcp_tool_duration_ms_total', 'Total MCP tool call duration in milliseconds by tool and status.', 'counter', $toolCalls['duration_ms']);
     }
 
     http_response_code(200);

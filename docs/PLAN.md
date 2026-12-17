@@ -433,3 +433,16 @@ Validation
   monitoring API + JSON response/auth/actions, AI-agent tool call and answer, immediate
   error-spike/budget alerts with dry-run verification, Resend email delivery log, weekly Worker
   cron and live URLs. Linked from MONITORING.md and README; no web/API deploy needed.
+- M26: done (API-only deploy + docs/media). `/api/metrics` now exports AI model and MCP tool
+  metrics from the monitoring tables: `battlecity_model_requests_total{provider,model,status}`,
+  `battlecity_model_retries_total`, `battlecity_model_prompt_tokens_total`,
+  `battlecity_model_completion_tokens_total`, `battlecity_model_cost_usd_total`,
+  `battlecity_model_duration_ms_total`, `battlecity_model_errors_total{error_type}`,
+  `battlecity_mcp_tool_calls_total{tool,status}` and
+  `battlecity_mcp_tool_duration_ms_total{tool,status}`. Grafana dashboard JSON expanded from 18
+  to 26 panels: AI Model Requests by Provider, AI Model Avg Latency, AI Model Cost, AI Model
+  Tokens, MCP Tool Calls Total, MCP Tool Errors Total, MCP Tool Calls by Tool, MCP Tool Avg
+  Latency. Verified live `/api/metrics` (7 model requests / $0.001006 / 7 697 tokens, 4 MCP tool
+  calls / 1 error, tool durations). Video re-recorded at 62 s with a new Grafana Cloud
+  "BattleCity Overview" dashboard scene (8 KPI tiles + 4 bar-chart panels for MCP and AI model
+  metrics); docs/grafana README, HOSTING, MONITORING, README updated.
