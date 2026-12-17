@@ -76,6 +76,13 @@ Expect 'leaderboard lists scores sorted by score' ($board.status -eq 200 -and ($
 $mine = @($board.body.scores | Where-Object { $_.username -eq $user })
 Expect 'leaderboard contains the submitted score' ($mine.Count -ge 1)
 Expect 'leaderboard shows one row per player with the best score' ($mine.Count -eq 1 -and $mine[0].score -eq 1200) "rows=$($mine.Count) score=$($mine[0].score)"
+Expect 'leaderboard rows include a numeric rank' ($mine.Count -ge 1 -and [int]$mine[0].rank -ge 1) "rank=$($mine[0].rank)"
+
+$search = Call GET ("/scores?username=" + $user.Substring(0, 8))
+$matches = @($search.body.scores | Where-Object { $_.username -eq $user })
+Expect 'leaderboard can search by login substring' ($search.status -eq 200 -and $matches.Count -eq 1 -and $matches[0].score -eq 1200 -and $search.body.username -eq $user.Substring(0, 8)) "rows=$($matches.Count)"
+$ghostSearch = Call GET '/scores?username=smoke_no_such_login_xyz'
+Expect 'leaderboard search returns no rows for unknown login' ($ghostSearch.status -eq 200 -and @($ghostSearch.body.scores).Count -eq 0) "rows=$(@($ghostSearch.body.scores).Count)"
 
 $out = Call POST '/logout' $null $token
 Expect 'logout returns 200' ($out.status -eq 200)

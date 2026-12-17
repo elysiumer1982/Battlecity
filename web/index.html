@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BattleCity</title>
-  <link rel="stylesheet" href="css/style.css?v=0.11.0">
+  <link rel="stylesheet" href="css/style.css?v=0.12.0">
 </head>
 <body class="in-menu">
   <main>
@@ -18,6 +18,14 @@
       <button type="button" data-ally-mode="defend" aria-pressed="false">DEFENCE</button>
     </div>
     <canvas id="screen" width="256" height="304" aria-label="BattleCity game"></canvas>
+    <section id="scores-panel" hidden aria-label="Score search">
+      <form id="score-search" autocomplete="off">
+        <input id="score-user" name="score-user" placeholder="search by login" maxlength="20" aria-label="Search scores by login">
+        <button id="score-search-btn" type="submit">Search</button>
+        <button id="score-clear" type="button">Clear</button>
+      </form>
+      <p id="score-msg" class="sr-only" role="status"></p>
+    </section>
     <div id="touch" hidden>
       <div class="touch-left">
         <div id="ally-mode" hidden>
@@ -44,12 +52,28 @@
       </div>
       <p id="msg" role="status"></p>
     </section>
-    <section id="board">
-      <h2>Top scores</h2>
-      <ol id="scores"></ol>
-    </section>
   </main>
+  <div id="end-modal" hidden>
+    <div id="end-dialog" role="dialog" aria-modal="true" aria-labelledby="end-title">
+      <h2 id="end-title">GAME OVER</h2>
+      <p id="end-score"></p>
+      <p id="end-text">SIGN IN OR REGISTER TO SUBMIT YOUR SCORE</p>
+      <form id="end-auth-form" autocomplete="on">
+        <input id="end-username" name="end-username" placeholder="username" maxlength="20" autocomplete="username">
+        <input id="end-password" name="end-password" type="password" placeholder="password" maxlength="72" autocomplete="current-password">
+        <div class="end-actions">
+          <button id="end-login" type="submit">SIGN IN &amp; SUBMIT</button>
+          <button id="end-register" type="button">REGISTER &amp; SUBMIT</button>
+        </div>
+        <button id="end-skip" type="button">NO THANKS</button>
+      </form>
+      <div id="end-done" hidden>
+        <button id="end-continue" type="button">CONTINUE</button>
+      </div>
+      <p id="end-msg" role="status"></p>
+    </div>
+  </div>
   <script src="config.js"></script>
-  <script type="module" src="js/main.js?v=0.11.0"></script>
+  <script type="module" src="js/main.js?v=0.12.0"></script>
 </body>
 </html>

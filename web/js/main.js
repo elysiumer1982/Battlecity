@@ -4,7 +4,8 @@ import { render, W, H } from "./render.js";
 import { Effects } from "./fx.js";
 import * as audio from "./audio.js";
 import * as haptics from "./haptics.js";
-import { initAccount, checkRun } from "./account.js";
+import { initAccount, checkRun, isEndPromptOpen } from "./account.js";
+import { initScores, openScores } from "./scores.js";
 import { fetchSurvivalMap } from "./survival.js";
 
 const canvas = document.getElementById("screen");
@@ -29,6 +30,7 @@ const exitBtn = document.getElementById("exit");
 const helpBtn = document.getElementById("help");
 const pauseBtn = document.getElementById("pause");
 const gameBar = document.getElementById("gamebar");
+const scoresPanel = document.getElementById("scores-panel");
 const coarse = window.matchMedia("(pointer: coarse)").matches;
 
 let paused = false;
@@ -134,6 +136,21 @@ function fitScreen() {
   if (main) main.style.width = inGame ? `${cw}px` : "";
 }
 
+let prevMenuScreen = null;
+let scoresVisible = false;
+function syncMenuPanels() {
+  const screen = menu.active ? menu.screen : null;
+  if (screen === prevMenuScreen) return;
+  prevMenuScreen = screen;
+  const open = screen === "scores";
+  if (scoresPanel) scoresPanel.hidden = !open;
+  if (open) openScores();
+  if (open !== scoresVisible) {
+    scoresVisible = open;
+    fitScreen();
+  }
+}
+
 function syncChrome() {
   document.body.classList.toggle("in-menu", menu.active);
   document.body.classList.toggle("in-game", !menu.active);
@@ -141,6 +158,7 @@ function syncChrome() {
   if (gameBar) gameBar.hidden = menu.active;
   syncAllyModeUi();
   syncPauseButton();
+  syncMenuPanels();
   fitScreen();
 }
 
@@ -275,6 +293,7 @@ function typingInField(e) {
 window.addEventListener("keydown", (e) => {
   audio.unlock();
   if (typingInField(e)) return;
+  if (isEndPromptOpen()) return;
   if (overlayActive) {
     if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "ArrowLeft" || e.code === "KeyA") {
       menu.move(-1);
@@ -369,7 +388,7 @@ if (window.visualViewport) {
 }
 
 canvas.addEventListener("pointerdown", (e) => {
-  if (menu.loadingMessage) return;
+  if (menu.loadingMessage || isEndPromptOpen()) return;
   if (menu.active || overlayActive) {
     const rect = canvas.getBoundingClientRect();
     const scaleX = W / rect.width;
@@ -474,9 +493,10 @@ for (const el of [canvas, touch]) {
 }
 
 initAccount();
+initScores(menu);
 syncChrome();
 
-// Keep the fit in sync when chrome or menu sections change height (e.g. leaderboard loads).
+// Keep the fit in sync when chrome or menu sections change height (e.g. the score search opens).
 if (typeof ResizeObserver !== "undefined") {
   let fitQueued = false;
   const ro = new ResizeObserver(() => {
@@ -487,7 +507,7 @@ if (typeof ResizeObserver !== "undefined") {
       fitScreen();
     });
   });
-  for (const el of [gameBar, allyModeWebWrap, touch, document.querySelector(".keys"), document.getElementById("account"), document.getElementById("board")]) {
+  for (const el of [gameBar, allyModeWebWrap, touch, document.querySelector(".keys"), document.getElementById("account"), scoresPanel]) {
     if (el) ro.observe(el);
   }
 }
@@ -496,6 +516,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  syncMenuPanels();
   if (menu.active || overlayActive) {
     menu.draw(ctx, now / 1000);
   } else {

@@ -18,7 +18,9 @@ const POWER_STYLE = {
   melt: ["#ff8a65", "M"],
 };
 
-const MAIN_ITEMS = ["CAMPAIGN", "SURVIVAL", "HELP", "OPTIONS"];
+const MAIN_ITEMS = ["CAMPAIGN", "SURVIVAL", "SCORES", "HELP", "OPTIONS"];
+const MAIN_Y = 94;
+const MAIN_STEP = 20;
 const PLAYER_ITEMS = ["1 PLAYER", "2 PLAYERS (AI CO-OP)", "BACK"];
 const OPTION_ROWS = 3; // SOUND, VIBRATION, BACK
 const HELP_PAGES = 3; // MODES, BONUSES, ENEMIES
@@ -26,12 +28,15 @@ const HELP_PAGES = 3; // MODES, BONUSES, ENEMIES
 export class Menu {
   constructor() {
     this.active = true;
-    this.screen = "main"; // "main" | "players" | "help" | "options"
+    this.screen = "main"; // "main" | "players" | "scores" | "help" | "options"
     this.index = 0; // main menu selection
     this.playersIndex = 0; // players submenu selection
     this.pendingPlay = "campaign"; // "campaign" | "survival" chosen in the main menu
     this.helpPage = 0; // 0: modes, 1: bonuses, 2: enemies
     this.optionIndex = 0; // 0: sound, 1: vibration, 2: back
+    this.scores = []; // leaderboard rows supplied by scores.js
+    this.scoresQuery = ""; // login filter currently shown
+    this.scoresStatus = "ready"; // "loading" | "ready" | "error"
     this.loadingMessage = null;
   }
 
@@ -42,7 +47,7 @@ export class Menu {
       this.playersIndex = (this.playersIndex + dir + PLAYER_ITEMS.length) % PLAYER_ITEMS.length;
     } else if (this.screen === "options") {
       this.optionIndex = (this.optionIndex + dir + OPTION_ROWS) % OPTION_ROWS;
-    } else {
+    } else if (this.screen === "help") {
       this.helpPage = (this.helpPage + dir + HELP_PAGES) % HELP_PAGES;
     }
   }
@@ -58,9 +63,12 @@ export class Menu {
         this.screen = "players";
         this.playersIndex = 0;
       } else if (this.index === 2) {
+        this.screen = "scores";
+        this.scoresQuery = "";
+      } else if (this.index === 3) {
         this.screen = "help";
         this.helpPage = 0;
-      } else if (this.index === 3) {
+      } else if (this.index === 4) {
         this.screen = "options";
         this.optionIndex = 0;
       }
@@ -102,6 +110,14 @@ export class Menu {
     this.pendingPlay = "campaign";
     this.helpPage = 0;
     this.optionIndex = 0;
+    this.scoresQuery = "";
+    this.scoresStatus = "ready";
+  }
+
+  setScores({ rows = [], query = "", status = "ready" } = {}) {
+    this.scores = Array.isArray(rows) ? rows.slice(0, 10) : [];
+    this.scoresQuery = query;
+    this.scoresStatus = status;
   }
 
   drawLoading(ctx, t) {
@@ -141,12 +157,12 @@ export class Menu {
     ctx.textBaseline = "top";
     ctx.fillText("BATTLE CITY", 128, 20);
 
-    // Eagle logo
-    ctx.drawImage(eagleSprite("whole"), 112, 42, 32, 32);
+    // Eagle logo (the scores page uses the space for its title and table)
+    if (this.screen !== "scores") ctx.drawImage(eagleSprite("whole"), 112, 42, 32, 32);
 
     if (this.screen === "main") {
       MAIN_ITEMS.forEach((label, i) => {
-        const y = 98 + i * 22;
+        const y = MAIN_Y + i * MAIN_STEP;
         const selected = i === this.index;
         ctx.fillStyle = selected ? "#f2c94c" : "#cfd8dc";
         ctx.font = "bold 10px monospace";
@@ -217,6 +233,58 @@ export class Menu {
       ctx.font = "8px monospace";
       ctx.fillText("UP/DOWN: SELECT  /  ENTER: CHANGE", 128, 208);
       ctx.fillText("ESC: BACK", 128, 220);
+    } else if (this.screen === "scores") {
+      ctx.fillStyle = "#90caf9";
+      ctx.font = "bold 12px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("SCORES", 128, 48);
+
+      ctx.fillStyle = "#78909c";
+      ctx.font = "bold 8px monospace";
+      const subtitle = this.scoresQuery ? `SEARCH LOGIN: ${this.scoresQuery.toUpperCase()}` : "TOP SCORES";
+      ctx.fillText(subtitle.slice(0, 40), 128, 66);
+
+      if (this.scoresStatus === "loading") {
+        ctx.fillStyle = "#cfd8dc";
+        ctx.font = "8px monospace";
+        ctx.fillText("LOADING SCORES...", 128, 112);
+      } else if (this.scoresStatus === "error") {
+        ctx.fillStyle = "#ef9a9a";
+        ctx.font = "8px monospace";
+        ctx.fillText("SCORES UNAVAILABLE", 128, 106);
+        ctx.fillStyle = "#78909c";
+        ctx.fillText("TRY AGAIN LATER", 128, 120);
+      } else if (!this.scores.length) {
+        ctx.fillStyle = "#cfd8dc";
+        ctx.font = "8px monospace";
+        ctx.fillText(this.scoresQuery ? "NO SCORES FOR THIS LOGIN" : "NO SCORES YET", 128, 112);
+      } else {
+        ctx.font = "8px monospace";
+        this.scores.forEach((row, i) => {
+          const y = 84 + i * 11;
+          const rank = row.rank ?? i + 1;
+          const modeTag = row.mode === "survival" ? "SV" : "S";
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#f2c94c";
+          ctx.fillText(`#${rank}`, 20, y);
+          ctx.fillStyle = "#e3eaf0";
+          ctx.fillText(String(row.username || "").slice(0, 20), 44, y);
+          ctx.textAlign = "right";
+          ctx.fillStyle = "#cfd8dc";
+          ctx.fillText(`${String(row.score ?? 0).padStart(6, "0")} ${modeTag}${row.stage ?? 1}`, 236, y);
+        });
+      }
+
+      ctx.fillStyle = "#78909c";
+      ctx.font = "8px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("ESC/BACK: RETURN", 128, 202);
+
+      ctx.drawImage(tankSprite("player", 1, Math.floor(t * 8) % 2, 0), 22, 220);
+      ctx.fillStyle = "#f2c94c";
+      ctx.font = "bold 10px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("BACK", 128, 222);
     } else {
       // Help pages: MODES (1/3), BONUSES (2/3), ENEMY TANKS (3/3)
       const titles = ["HELP: MODES (1/3)", "HELP: BONUSES (2/3)", "HELP: ENEMY TANKS (3/3)"];
@@ -284,12 +352,14 @@ export class Menu {
     y -= VY;
     if (this.screen === "main") {
       for (let i = 0; i < MAIN_ITEMS.length; i++) {
-        const itemY = 98 + i * 22;
+        const itemY = MAIN_Y + i * MAIN_STEP;
         if (y >= itemY - 4 && y <= itemY + 16 && x >= 36 && x <= 220) {
           this.index = i;
           return this.confirm();
         }
       }
+    } else if (this.screen === "scores") {
+      if (y >= 198) this.back();
     } else if (this.screen === "players") {
       for (let i = 0; i < PLAYER_ITEMS.length; i++) {
         const itemY = 114 + i * 26;

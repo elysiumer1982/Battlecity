@@ -187,19 +187,32 @@ function handle_leaderboard(): void
 {
     $limit = isset($_GET['limit']) && ctype_digit((string) $_GET['limit']) ? (int) $_GET['limit'] : 10;
     $limit = max(1, min(50, $limit));
-    // one row per player: their best run, earliest first on a tie
-    $stmt = db()->prepare(
-        'SELECT username, score, stage, kills, result, mode, created_at FROM (
-             SELECT u.username, s.score, s.stage, s.kills, s.result, s.mode, s.created_at,
-                    ROW_NUMBER() OVER (PARTITION BY s.user_id ORDER BY s.score DESC, s.created_at ASC) AS rn
-             FROM bc_scores s JOIN bc_users u ON u.id = s.user_id
-         ) t
-         WHERE rn = 1
-         ORDER BY score DESC, created_at ASC LIMIT ?'
-    );
-    $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+    $username = isset($_GET['username']) && is_string($_GET['username']) ? trim($_GET['username']) : '';
+    if (strlen($username) > 20) $username = substr($username, 0, 20);
+    // One row per player: their best run, earliest first on a tie. The rank is assigned
+    // before the optional login filter so a searched player still shows their real rank.
+    $sql = 'SELECT username, score, stage, kills, result, mode, created_at, `rank` FROM (
+                SELECT username, score, stage, kills, result, mode, created_at,
+                       ROW_NUMBER() OVER (ORDER BY score DESC, created_at ASC) AS `rank`
+                FROM (
+                    SELECT u.username, s.score, s.stage, s.kills, s.result, s.mode, s.created_at,
+                           ROW_NUMBER() OVER (PARTITION BY s.user_id ORDER BY s.score DESC, s.created_at ASC) AS rn
+                    FROM bc_scores s JOIN bc_users u ON u.id = s.user_id
+                ) best
+                WHERE rn = 1
+            ) ranked';
+    if ($username !== '') {
+        // Substring match, case-insensitive under the table collation; LOCATE keeps
+        // '%' and '_' literal instead of treating them as LIKE wildcards.
+        $sql .= ' WHERE LOCATE(?, username) > 0';
+    }
+    $sql .= ' ORDER BY `rank` LIMIT ?';
+    $stmt = db()->prepare($sql);
+    $pos = 1;
+    if ($username !== '') $stmt->bindValue($pos++, $username, PDO::PARAM_STR);
+    $stmt->bindValue($pos, $limit, PDO::PARAM_INT);
     $stmt->execute();
-    send(200, ['scores' => $stmt->fetchAll()]);
+    send(200, ['scores' => $stmt->fetchAll(), 'username' => $username !== '' ? $username : null]);
 }
 
 function prom_label(string $value): string

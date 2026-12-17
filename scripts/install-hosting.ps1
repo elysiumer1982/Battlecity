@@ -7,7 +7,7 @@
 #   Optional:
 #     -ConfigFile <path>   use another env file
 #     -DryRun              validate config and print the plan without touching the host
-#     -SkipSmoke           skip the 19-check API smoke test
+#     -SkipSmoke           skip the 22-check API smoke test
 #     -UpdateApiBaseUrl    update the GitHub variable API_BASE_URL (needs GITHUB_TOKEN in env/file)
 #     -ReleaseTag v0.7.0   create a git tag so CI publishes an APK pointing at the new API
 #                          (implies -UpdateApiBaseUrl; needs GITHUB_TOKEN)
@@ -410,7 +410,7 @@ try {
   Write-Output "      $hashOk public files match local SHA-256; API health ok"
 
   if (-not $SkipSmoke) {
-    Write-Output "[4/5] Running API smoke test (19 checks)..."
+    Write-Output "[4/5] Running API smoke test (22 checks)..."
     $smoke = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'api-smoke.ps1') -Base $apiBase 2>&1 | Out-String
     $failed = ($LASTEXITCODE -ne 0) -or ($smoke -match 'FAIL|failed')
     $cleanup = Get-InstallerResult 'cleanup'
