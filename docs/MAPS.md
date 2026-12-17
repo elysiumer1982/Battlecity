@@ -49,15 +49,20 @@ a key are ever called. Current usable order on the live host (`api/config.php`, 
 | 2 | `opencode-go` | `glm-5.3-flash` | OpenCode Go (`thinking: disabled`); restored after the Worker deploy dropped it. Host probe: valid 17x13 map on attempt 1 in 4.5 s, recorded in monitoring as `opencode-go:glm-5.3-flash` |
 | 3 | `opencode-deepseek` | `deepseek-v4.1-flash` | OpenCode Go failover model using the same AI-agent key; probe: HTTP 200, valid 17x13 map on attempt 1 |
 | 4 | `opencode-mimo` | `mimo-v2.6-flash` | OpenCode Go failover model using the same AI-agent key; probe: HTTP 200, valid 17x13 map on attempt 1 |
-| 5 | `gemini` | `gemini-3.5-flash-lite` | Direct Google API; still returns HTTP 400 "User location is not supported" from this host, kept for a future host move |
-| 6-10 | `openrouter-glm`, `groq`, `cerebras`, `mistral`, `sambanova` | - | keys are empty on the live host, so skipped before any HTTP call |
+| 5-9 | `openrouter-glm`, `groq`, `cerebras`, `mistral`, `sambanova` | - | keys are empty on the live host, so skipped before any HTTP call |
+
+Direct `gemini` was removed from the live failover chain (2026-12-18, backup
+`.local/host-config-backup-20261218-024724.php`) because it always answered HTTP 400 "User
+location is not supported" from this host and only delayed the fallback. The default installer
+list above can still add it for a host in a supported region; the live host now fails over only
+through `gemini-proxy` and the three OpenCode Go models.
 
 The three `opencode-*` providers all use the OpenCode Go subscription key that the AI agent app
 uses (`key` in `D:\work\AILearning\TestProject\config.local.php`, kept only in `.local` host
 config backups, never in git), URL `https://opencode.ai/inference/go/openai/v1/chat/completions`,
 `attempts=2`, `timeout=60`, `max_tokens=1400`, `temperature=0.9`, `thinking: disabled`. The
-pre-change live config backups are `.local/host-config-backup-20261218-023419.php` and the
-earlier `...-021457.php`.
+pre-change live config backups are `.local/host-config-backup-20261218-024724.php` (before
+removing direct `gemini`), `...-023419.php` and the earlier `...-021457.php`.
 
 Why `Fallback Map Runs` appeared while only Gemini was called: before the OpenCode providers
 were restored, the only usable providers were `gemini-proxy` and direct `gemini`. When Gemini
