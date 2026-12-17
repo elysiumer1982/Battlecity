@@ -125,8 +125,18 @@ function drawField(ctx, game, t) {
     ctx.drawImage(tankSprite(tank.type, tank.dir, frame, tank.star), tank.x, tank.y);
     if (tank.shield > 0) drawShield(ctx, tank, t);
   }
-  ctx.fillStyle = C.hud;
-  for (const b of game.bullets) ctx.fillRect(Math.round(b.x), Math.round(b.y), BULLET, BULLET);
+  for (const b of game.bullets) {
+    const bx = Math.round(b.x), by = Math.round(b.y);
+    if (b.red) {
+      ctx.fillStyle = "#ff3b30";
+      ctx.fillRect(bx, by, BULLET, BULLET);
+      ctx.fillStyle = "#ffb199";
+      ctx.fillRect(bx + 1, by + 1, 2, 2);
+    } else {
+      ctx.fillStyle = C.hud;
+      ctx.fillRect(bx, by, BULLET, BULLET);
+    }
+  }
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < GRID; c++) {
       if (g[r][c] === "T") drawBush(ctx, c * TILE, r * TILE);
