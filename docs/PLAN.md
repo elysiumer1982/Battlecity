@@ -649,3 +649,12 @@ Validation
     Provider / Model (ms)" grouped by `(provider, model)` with legend `{{provider}} / {{model}}`.
   * Monitoring API `by_model` already returns provider + exact model; Prometheus metric already
     carries `model` label. Docs grafana README/MONITORING updated. Dashboard JSON revalidated.
+- M39: done (live map_ai config + docs). Removed direct `gemini` from the live failover chain
+  because it always returned HTTP 400 location-unsupported from this host and delayed fallback:
+  * Fresh live config downloaded and backed up to `.local/host-config-backup-20261218-024724.php`;
+    removed the `gemini` provider entry, uploaded atomically over FTP (5016 bytes, sha256
+    `89de022ee5a540c5356c0c4d6e4addc447861c77c14a627aa6b2dda96b583e50`), and verified the
+    downloaded config has no `gemini` entry and usable chain is `gemini-proxy ->
+    opencode-go (glm-5.3-flash) -> opencode-deepseek (deepseek-v4.1-flash) ->
+    opencode-mimo (mimo-v2.6-flash)` (4 usable providers; empty-key slots still skipped).
+  * `/api/health` returns ok/db true after config update; docs/MAPS live provider table updated.
