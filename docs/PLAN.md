@@ -454,3 +454,16 @@ Validation
   7 697, MCP Tool Calls Total 4, MCP Tool Errors Total 1, MCP Tool Calls by Tool 2/1/1, MCP Tool
   Avg Latency 4015/1/0 ms), header "+8 NEW PANELS", Grafana Cloud datasource chip and metric
   names footer. Re-recorded/encoded 1280x720 20 fps H.264 yuv420p ~4.03 MB; docs updated.
+- M28: done. Co-op DEFENCE AI stops standing passively and being killed from range:
+  * targets the enemy closest to the eagle/base across the whole field (lower rows/direct eagle
+    column weighted) rather than ignoring enemies far from the base;
+  * when stationary, turns the hull toward that target and fires only with a clear shot
+    (`allyShotClear`, no wasting shells into walls); close threats are still chased directly;
+  * for far targets chooses a firing-lane stance cell inside the perimeter (Manhattan distance
+    <= 5 from the eagle, passable, aligned with the target column/row, reachable) so it moves
+    around the base instead of standing on a single guard cell;
+  * detects enemy shells headed for itself (`allyBulletHitsBox`/`allyIncomingThreat`) and sidesteps
+    to an adjacent safe cell, holding it for 1.35 s (`ALLY_DODGE_HOLD`) until the shell passes;
+  * body-blocks only shells whose path to the eagle is actually clear; shells stopped by an
+    intact base-ring brick are no longer treated as suicide threats (`allyBulletThreatensBase`
+    treats B/S as blockers). Shipped in `v0.9.4`.
