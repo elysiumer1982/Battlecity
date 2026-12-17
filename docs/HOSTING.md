@@ -156,9 +156,10 @@ PHP API exposes a small Prometheus-format exporter and Grafana Cloud scrapes it:
   `MONITOR_URL`/`MONITOR_TOKEN` secrets and configure `monitoring.email` (Resend/SMTP; host
   `mail()` is blocked).
 - Dashboard: import `docs/grafana/battlecity-dashboard.json` in Grafana (**Dashboards -> New ->
-  Import**) and pick the stack's `grafanacloud-<stack>-prom` datasource. It contains 18 panels
+  Import**) and pick the stack's `grafanacloud-<stack>-prom` datasource. It contains 26 panels
   (uptime/DB, users/sessions, scores/mode/24h/max, migrations, AI map runs/fallback/latency/
-  attempts/errors, time since last score/registration). Alert rule examples and import notes are
+  attempts/errors, AI model requests/latency/cost/tokens, MCP tool call totals/errors/by-tool/
+  avg latency, time since last score/registration). Alert rule examples and import notes are
   in `docs/grafana/README.md`.
 
 ## Maintenance rule (future features)

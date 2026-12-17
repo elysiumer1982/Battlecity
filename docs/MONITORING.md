@@ -130,11 +130,23 @@ healthy / budget exceeded?". The tool returns the API JSON summary (no direct da
 
 ## Demo video
 
-[`docs/media/battlecity-monitoring.mp4`](media/battlecity-monitoring.mp4) — 58 s, 1280x720,
+[`docs/media/battlecity-monitoring.mp4`](media/battlecity-monitoring.mp4) — 62 s, 1280x720,
 H.264 MP4 (silent animated tour): per-request model telemetry, slowest/expensive/error request
-ranking, MCP tool call counts, monitoring API + JSON response, AI-agent tool call/answer, immediate
-error-spike/budget alerts, Resend email delivery, Cloudflare weekly cron and live URLs. Generated
-from the live `/api/monitoring` data (all period) on 2026-12-17.
+ranking, MCP tool call counts, monitoring API + JSON response, the **Grafana Cloud BattleCity
+Overview dashboard** (26 panels: base metrics + AI model + MCP tool panels), AI-agent tool
+call/answer, immediate error-spike/budget alerts, Resend email delivery, Cloudflare weekly cron
+and live URLs. Generated from the live `/api/monitoring` and `/api/metrics` data on 2026-12-17.
+
+### Prometheus exporter for Grafana Cloud
+
+`GET /api/metrics` also exposes the monitoring tables for the Grafana dashboard:
+`battlecity_model_requests_total{provider,model,status}`, `battlecity_model_retries_total`,
+`battlecity_model_prompt_tokens_total`, `battlecity_model_completion_tokens_total`,
+`battlecity_model_cost_usd_total`, `battlecity_model_duration_ms_total`,
+`battlecity_model_errors_total{error_type}`, `battlecity_mcp_tool_calls_total{tool,status}` and
+`battlecity_mcp_tool_duration_ms_total{tool,status}`. The dashboard JSON
+(`docs/grafana/battlecity-dashboard.json`, 26 panels) has AI model requests/latency/cost/tokens
+panels plus MCP tool calls total/errors/by-tool/avg latency panels.
 
 ## Ops / deploy
 
