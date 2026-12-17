@@ -10,7 +10,7 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.12.1`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.12.1.apk>
+- Direct APK (`v0.13.0`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.13.0.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). From `v0.5.0` on the APK is
 signed with a stable release key, so newer versions install straight over older ones. Builds up to
@@ -90,7 +90,9 @@ Gameplay rules: brick walls break, concrete/steel blocks tanks and ordinary shel
 destroyed by a level-4 red Star shell, water stops tanks, bushes hide tanks. On **ice** every tank
 — the player, the AI ally and the enemies — keeps gliding in its travel direction for a moment
 after the input stops or turns away, so stopping and turning take a beat longer on ice tiles.
-Power-ups: **Star** (firepower) has four cumulative levels and is weighted to drop more often
+Power-ups stay on the field for **24 seconds** (twice the original 12 s) and drop from every
+third enemy (kills 3, 6, 9, 12, 15 and 18: **six drops per stage**, double the previous three).
+**Star** (firepower) has four cumulative levels and is weighted to drop more often
 than any other bonus (4:1 against each of the others):
 - **Level 1**: faster shells.
 - **Level 2**: two shells in flight at once (still faster).
@@ -183,7 +185,7 @@ transaction and deletes both temporary scripts afterwards. Re-running is safe.
 Optional post-install hooks (need `GITHUB_TOKEN` in `deploy.env`):
 - `-UpdateApiBaseUrl` sets the repository variable `API_BASE_URL` to the new
   `<PUBLIC_URL>/api/`;
-- `-ReleaseTag v0.12.1` also creates that git tag on the current `main` commit, so GitHub Actions
+- `-ReleaseTag v0.13.0` also creates that git tag on the current `main` commit, so GitHub Actions
   publishes a release-signed APK that points at the new API (push `main` first).
 
 The full pipeline description, verification checklist and the maintenance rule for future
