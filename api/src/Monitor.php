@@ -6,6 +6,7 @@ declare(strict_types=1);
 // email reports and immediate budget/error-spike alerts.
 
 require_once __DIR__ . '/Db.php';
+require_once __DIR__ . '/Host.php';
 
 const MONITOR_VERSION = '1.0';
 
@@ -471,6 +472,7 @@ function monitor_summary(?string $period = '24h', ?string $from = null, ?string 
     return [
         'generated_at' => gmdate('c'),
         'service' => ['ok' => true, 'db_up' => true],
+        'host' => host_metrics(),
         'period' => [
             'name' => $bounds['name'],
             'from' => monitor_iso_from_ts($fromTs),

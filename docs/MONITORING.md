@@ -8,12 +8,13 @@ This document covers the per-request AI model monitoring for the BattleCity API:
 - every MCP tool call (`create_survival_map`, `validate_survival_map`, `get_map_prompt`, unknown
   or failed tools) with success flag and duration;
 - period summaries, top slowest / most expensive requests, error rate, retries, tool counts,
-  budget status;
+  budget status, and host CPU / RAM / disk gauges;
 - email report/alert delivery and scheduled weekly report;
 - agent access to the monitoring HTTP API.
 
-Implementation lives in `api/src/Monitor.php` with instrumentation in `api/src/Maps.php`
-(`survival_call_ai`, `generate_survival_map`), `api/mcp.php` and routes in `api/index.php`.
+Implementation lives in `api/src/Monitor.php` with host gauges in `api/src/Host.php` and
+instrumentation in `api/src/Maps.php` (`survival_call_ai`, `generate_survival_map`), `api/mcp.php`
+and routes in `api/index.php`.
 Migration `db/migrations/004_model_monitoring.sql` creates `bc_model_requests`, `bc_tool_calls`,
 `bc_monitor_alerts` and `bc_monitor_notifications`.
 
@@ -33,8 +34,8 @@ Actions:
 
 | Action | Description |
 | --- | --- |
-| `summary` (default) | JSON summary for the period: `totals` (requests, ok/errors, error_rate, retries, retry_rate, prompt/completion/total/reasoning tokens, cost_usd, avg/max duration, tool calls/errors), `budget` (monthly budget, spent, remaining, used_pct, exceeded), `by_provider`, `by_model`, `errors_by_type`, `tool_calls`, `top_expensive`, `top_slowest`, `recent_errors`. |
-| `status` | Compact service state: `db_up`, last 24h totals, budget and latest slow requests/errors. |
+| `summary` (default) | JSON summary for the period: `totals` (requests, ok/errors, error_rate, retries, retry_rate, prompt/completion/total/reasoning tokens, cost_usd, avg/max duration, tool calls/errors), `budget` (monthly budget, spent, remaining, used_pct, exceeded), `host` (`cpu_cores`, `cpu_usage_percent`, `load1/5/15`, `memory_total/used/available_bytes`, `memory_used_percent`, `disk_total/used/free_bytes`, `disk_used_percent`), `by_provider`, `by_model`, `errors_by_type`, `tool_calls`, `top_expensive`, `top_slowest`, `recent_errors`. |
+| `status` | Compact service state: `db_up`, `host` gauges, last 24h totals, budget and latest slow requests/errors. |
 | `report` | Builds the human-readable report for `period` (default `week`); sends it to `monitoring.email.to` unless `dry_run=1`. Logs the notification. |
 | `check_alerts` | Evaluates the error-spike and monthly-budget alerts; with `dry_run=1` returns what would fire without sending; `force=1` ignores cooldown. |
 | `notifications` | Last notifications/reports stored in `bc_monitor_notifications` (`limit` 1-100). |
@@ -145,15 +146,23 @@ cron and live URLs. Generated from the live `/api/monitoring` and `/api/metrics`
 `battlecity_model_requests_total{provider,model,status}`, `battlecity_model_retries_total`,
 `battlecity_model_prompt_tokens_total`, `battlecity_model_completion_tokens_total`,
 `battlecity_model_cost_usd_total`, `battlecity_model_duration_ms_total`,
-`battlecity_model_errors_total{error_type}`, `battlecity_mcp_tool_calls_total{tool,status}` and
-`battlecity_mcp_tool_duration_ms_total{tool,status}`. The dashboard JSON
-(`docs/grafana/battlecity-dashboard.json`, 26 panels) has AI model requests/latency/cost/tokens
-panels plus MCP tool calls total/errors/by-tool/avg latency panels.
+`battlecity_model_errors_total{error_type}`, `battlecity_mcp_tool_calls_total{tool,status}`,
+`battlecity_mcp_tool_duration_ms_total{tool,status}`, and the host gauges
+`battlecity_host_cpu_cores`, `battlecity_host_cpu_usage_percent`, `battlecity_host_load1/5/15`,
+`battlecity_host_memory_total_bytes`, `battlecity_host_memory_used_bytes`,
+`battlecity_host_memory_available_bytes`, `battlecity_host_memory_used_percent`,
+`battlecity_host_disk_total_bytes`, `battlecity_host_disk_used_bytes`,
+`battlecity_host_disk_free_bytes`, `battlecity_host_disk_used_percent`.
+`battlecity_host_cpu_usage_percent` is the `/proc/stat` delta between scrapes (load-average per
+core fallback on the first/stale sample); RAM comes from `/proc/meminfo` (`MemTotal -
+MemAvailable`); disk is the document-root filesystem. The dashboard JSON
+(`docs/grafana/battlecity-dashboard.json`, 30 panels) has host CPU/RAM/disk gauges plus a host
+usage time series alongside the AI model/MCP panels.
 
 ## Ops / deploy
 
 - New API files/config: upload `api/index.php`, `api/mcp.php`, `api/src/Maps.php`,
-  `api/src/Monitor.php` over FTP atomically; add `monitoring.token` and the email/budget settings to
+  `api/src/Monitor.php`, `api/src/Host.php` over FTP atomically; add `monitoring.token` and the email/budget settings to
   `api/config.php`; add `METRICS_TOKEN` / `MONITOR_TOKEN` etc. to `deploy.env` for future installs.
 - Migration `004_model_monitoring.sql` is bundled by the normal installer and was also applied to
   the current host; `battlecity_migrations_applied` in `/api/metrics` increases accordingly.

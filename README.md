@@ -63,7 +63,8 @@ stage, respects the sound on/off setting and pauses with Pause/Help/EXIT); shots
 explosions and pickups are synthesized with WebAudio.
 
 Monitoring: `GET /api/metrics` exposes Prometheus-format metrics for Grafana Cloud (users,
-scores by mode, active sessions, migrations, map AI runs/fallbacks/latency and uptime/DB health),
+scores by mode, active sessions, migrations, map AI runs/fallbacks/latency, uptime/DB health and
+host CPU/RAM/disk gauges),
 protected by the Bearer token from `METRICS_TOKEN` (`metrics.token` in `api/config.php`). Grafana
 Cloud's Metrics Endpoint integration scrapes it every minute; the setup is described in
 [`docs/HOSTING.md`](docs/HOSTING.md), and a ready-to-import Grafana dashboard + alert rule
