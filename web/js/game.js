@@ -214,6 +214,7 @@ export class Game {
 
     this.playerMoving = false;
     this.tickTimers(dt);
+    if (!this.player.alive) this.tickPlayerRespawn(dt);
     this.updatePlayer(dt, input);
     if (this.ally) {
       this.updateAlly(dt);
@@ -757,17 +758,19 @@ export class Game {
   }
 
   respawnPlayers() {
-    const p = this.tryRespawn(this.player, PLAYER_SPAWN, "lives");
-    const a = this.ally ? this.tryRespawn(this.ally, ALLY_SPAWN, "lives2") : false;
-    if (p || a) {
+    this.tryRespawn(this.player, PLAYER_SPAWN, "lives");
+    if (this.ally) this.tryRespawn(this.ally, ALLY_SPAWN, "lives2");
+    // If a spawn tile is occupied, retry while the game keeps running instead of
+    // freezing forever in the dead state. A surviving co-op partner keeps playing too.
+    if (!this.player.alive && this.lives > 0) this.player.respawnTimer = 0.3;
+    if (this.ally && !this.ally.alive && this.lives2 > 0) this.ally.respawnTimer = 0.3;
+    const anyAlive = this.player.alive || Boolean(this.ally && this.ally.alive);
+    const anyLives = this.lives > 0 || Boolean(this.ally && this.lives2 > 0);
+    if (anyAlive || anyLives) {
       this.state = "play";
       return;
     }
-    if (this.lives <= 0 && (!this.ally || this.lives2 <= 0)) {
-      this.state = "gameover";
-      return;
-    }
-    this.timer = 0.3; // the spawn tile is still blocked, try again shortly
+    this.state = "gameover";
   }
 
   tryRespawn(tank, spawn, livesKey) {
@@ -795,13 +798,28 @@ export class Game {
     return true;
   }
 
+  tickPlayerRespawn(dt) {
+    const p = this.player;
+    if (p.alive || p.respawnTimer <= 0) return;
+    p.respawnTimer -= dt;
+    if (p.respawnTimer <= 0) {
+      p.respawnTimer = 0;
+      if (!this.tryRespawn(p, PLAYER_SPAWN, "lives") && this.lives > 0) p.respawnTimer = 0.3;
+    }
+  }
+
   tickAllyRespawn(dt) {
     const a = this.ally;
+    if (!a || a.alive) return;
+    if (this.lives2 <= 0) {
+      a.respawnTimer = 0;
+      return;
+    }
     if (a.respawnTimer <= 0) return;
     a.respawnTimer -= dt;
     if (a.respawnTimer <= 0) {
       a.respawnTimer = 0;
-      if (!this.tryRespawn(a, ALLY_SPAWN, "lives2")) a.respawnTimer = 0.3;
+      if (!this.tryRespawn(a, ALLY_SPAWN, "lives2") && this.lives2 > 0) a.respawnTimer = 0.3;
     }
   }
 
@@ -1099,6 +1117,11 @@ export class Game {
     if (t === this.ally) {
       this.lives2 -= 1;
       t.respawnTimer = 1.2;
+      // If the human partner is already out of lives too, the run is over.
+      if (!this.player.alive && this.lives <= 0 && this.lives2 <= 0 && this.state === "play") {
+        this.state = "dead";
+        this.timer = 1.2;
+      }
       return;
     }
     this.lives -= 1;
