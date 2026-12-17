@@ -585,3 +585,11 @@ Validation
   * Validation: Node test confirms spawned power-up TTL is 24 and exactly 6 of the 20 stage
     enemies (positions 3/6/9/12/15/18) have `drop=true`; existing firepower, death/respawn,
     level and syntax checks pass; deployed live, hash-verified, release `v0.13.0` APK.
+- M34: done. Favicon / 404 fix:
+  * Added `web/favicon.ico` generated from the tank launcher icon as a multi-size ICO
+    (16x16, 32x32, 48x48 PNG-in-ICO, 1247 bytes) and `<link rel="icon" href="favicon.ico"
+    type="image/x-icon">` in `web/index.html` so BattleCity pages request their own icon.
+  * Uploaded the same `favicon.ico` to the domain web root `/public_html/favicon.ico` on the
+    live host (and to `/public_html/battlecity/favicon.ico`) so
+    `https://co542363.tw1.ru/favicon.ico` returns 200 instead of 404 for every page on the
+    domain; no API or schema change. Version bumped to `0.13.1`; release APK verified.
