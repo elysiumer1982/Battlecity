@@ -130,12 +130,14 @@ healthy / budget exceeded?". The tool returns the API JSON summary (no direct da
 
 ## Demo video
 
-[`docs/media/battlecity-monitoring.mp4`](media/battlecity-monitoring.mp4) — 62 s, 1280x720,
+[`docs/media/battlecity-monitoring.mp4`](media/battlecity-monitoring.mp4) — 70.5 s, 1280x720,
 H.264 MP4 (silent animated tour): per-request model telemetry, slowest/expensive/error request
 ranking, MCP tool call counts, monitoring API + JSON response, the **Grafana Cloud BattleCity
-Overview dashboard** (26 panels: base metrics + AI model + MCP tool panels), AI-agent tool
-call/answer, immediate error-spike/budget alerts, Resend email delivery, Cloudflare weekly cron
-and live URLs. Generated from the live `/api/monitoring` and `/api/metrics` data on 2026-12-17.
+Overview dashboard** (26 panels: base metrics + AI model + MCP tool panels) and an **updated
+dashboard review** scene (18 base panels + 8 new panels with live values and mini-bars), AI-agent
+tool call/answer, immediate error-spike/budget alerts, Resend email delivery, Cloudflare weekly
+cron and live URLs. Generated from the live `/api/monitoring` and `/api/metrics` data on
+2026-12-17.
 
 ### Prometheus exporter for Grafana Cloud
 

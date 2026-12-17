@@ -446,3 +446,11 @@ Validation
   calls / 1 error, tool durations). Video re-recorded at 62 s with a new Grafana Cloud
   "BattleCity Overview" dashboard scene (8 KPI tiles + 4 bar-chart panels for MCP and AI model
   metrics); docs/grafana README, HOSTING, MONITORING, README updated.
+- M27: done (docs/media only). Extended the demo video to 70.5 s with an "Updated Grafana
+  dashboard review" scene after the live dashboard: 18 base panels (API Up, DB Up, Users, Active
+  Sessions, scores, max score, migrations, AI/fallback map runs, map latency/attempts,
+  score/registration activity) + 8 NEW panels highlighted with live values and mini-bars (AI
+  Model Requests by Provider, AI Model Avg Latency, AI Model Cost $0.001006, AI Model Tokens
+  7 697, MCP Tool Calls Total 4, MCP Tool Errors Total 1, MCP Tool Calls by Tool 2/1/1, MCP Tool
+  Avg Latency 4015/1/0 ms), header "+8 NEW PANELS", Grafana Cloud datasource chip and metric
+  names footer. Re-recorded/encoded 1280x720 20 fps H.264 yuv420p ~4.03 MB; docs updated.
