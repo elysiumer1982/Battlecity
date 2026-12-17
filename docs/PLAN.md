@@ -422,6 +422,14 @@ Validation
   real API + MCP map calls produced 4 model requests (3 ok, 1 http error, 2 retries, 3959 tokens,
   cost $0.000521), 3 tool calls with counts/errors, dry-run alerts detected synthetic error spike
   (55.6% / 60m) and budget overrun ($70 > $60) and synthetic rows were removed, notification and
-  report dry-run outputs valid UTF-8. Known limitation: shared-host PHP `mail()`/sendmail proxy
-  returns permission denied, so actual email delivery awaits a Resend API key or SMTP app password
-  in `monitoring.email`; until then sends are logged as failed notifications (`ok=0`).
+  report dry-run outputs valid UTF-8. Shared-host PHP `mail()`/sendmail proxy returned permission
+  denied; the live host was then configured with `email.provider=relay` + `relay.type=resend`
+  (`onboarding@resend.dev`) using `.local/resend.key`, and real Resend delivery was verified:
+  `action=test_email` -> notification #3 `ok=true`, real weekly `action=report&period=week` ->
+  notification #4 `ok=true` to `elysiumer@gmail.com`.
+- M25: done (docs/media only). Recorded `docs/media/battlecity-monitoring.mp4` (58 s, 1280x720,
+  20 fps, H.264 yuv420p, ~3.06 MB) — a deterministic animated tour built from live monitoring data
+  covering per-request telemetry, slowest/expensive/error request ranking, MCP tool call counts,
+  monitoring API + JSON response/auth/actions, AI-agent tool call and answer, immediate
+  error-spike/budget alerts with dry-run verification, Resend email delivery log, weekly Worker
+  cron and live URLs. Linked from MONITORING.md and README; no web/API deploy needed.
