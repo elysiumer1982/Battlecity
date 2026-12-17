@@ -593,3 +593,20 @@ Validation
     live host (and to `/public_html/battlecity/favicon.ico`) so
     `https://co542363.tw1.ru/favicon.ico` returns 200 instead of 404 for every page on the
     domain; no API or schema change. Version bumped to `0.13.1`; release APK verified.
+- M35: done (live config + docs, no API/game code change). Investigated why Grafana showed
+  `Fallback Map Runs = 5` with only Gemini called:
+  * Live `api/config.php` had 7 provider entries but only `gemini-proxy` and direct `gemini`
+    had keys; `openrouter-glm`, `groq`, `cerebras`, `mistral`, `sambanova` all had empty keys
+    and were skipped by `survival_ai_providers()` before any HTTP call. `gemini-proxy` was
+    the only successful provider (28 ok requests, 24 AI map runs); direct `gemini` failed 4/4
+    with HTTP 400 "User location is not supported"; 5 maps fell back locally after Gemini
+    invalid output + direct Gemini 400.
+  * Backed up live config to `.local/host-config-backup-20261218-021457.php` and restored the
+    `opencode-go`/`glm-5.3-flash` provider (from the earlier Go subscription key in the old
+    host backup, `thinking: disabled`, attempts 2, timeout 60) as provider #2 between
+    `gemini-proxy` and direct `gemini`; uploaded atomically over FTP and verified hash.
+  * Verified from the live host via a temporary deleted probe: usable provider order is
+    `gemini-proxy:gemini-3.5-flash-lite -> opencode-go:glm-5.3-flash -> gemini:gemini-3.5-flash-lite`;
+    `opencode-go` returned a valid 17x13 map on attempt 1 (HTTP 200, 4.5 s) and monitoring now
+    lists `opencode-go / glm-5.3-flash` (1 ok request, 1108 tokens); email relay config intact,
+    API health ok. Docs updated with the live provider table and fallback explanation.
