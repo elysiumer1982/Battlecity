@@ -57,10 +57,10 @@ Leaderboard:
 
 ## Survival maps and MCP
 
-`POST /maps/survival` generates a random 13x13 survival map with the configured LLM
-(`map_ai` in `api/config.php`: OpenAI-compatible URL, key, model — `glm-5.3-flash` via OpenCode Go
-by default, `thinking: disabled`). The generated map is repaired/validated strictly (fixed base
-rows, spawn cells, tile counts, reachability from every spawn, open area around spawns); invalid
+`POST /maps/survival` generates a random 17x13 survival map with the configured LLM
+(`map_ai` in `api/config.php`: ordered OpenAI-compatible providers, first valid map wins;
+local fallback when all fail). The generated map is repaired/validated strictly (fixed base
+rows 15/16, spawn cells, tile counts, reachability from every spawn, open area around spawns); invalid
 model output is retried with validation feedback and finally replaced by a procedural fallback
 map, so the endpoint always returns a playable map (`meta.source` = `ai` or `fallback`). The
 endpoint is throttled per IP to 20 requests per minute.

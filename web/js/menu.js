@@ -1,5 +1,9 @@
 import { HELP } from "./game.js";
+import { W, H } from "./render.js";
 import { tankSprite, eagleSprite } from "./sprites.js";
+
+// Menus are laid out on the classic 256x240 grid and centered vertically on the taller canvas.
+const VY = Math.round((H - 240) / 2);
 import * as audio from "./audio.js";
 import * as haptics from "./haptics.js";
 
@@ -102,7 +106,9 @@ export class Menu {
 
   drawLoading(ctx, t) {
     ctx.fillStyle = "#0b0f14";
-    ctx.fillRect(0, 0, 256, 240);
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(0, VY);
     ctx.fillStyle = "#f2c94c";
     ctx.font = "bold 16px monospace";
     ctx.textAlign = "center";
@@ -116,6 +122,7 @@ export class Menu {
     ctx.fillStyle = "#78909c";
     ctx.font = "8px monospace";
     ctx.fillText("AI IS BUILDING A NEW BATTLEFIELD", 128, 176);
+    ctx.restore();
   }
 
   draw(ctx, t) {
@@ -124,7 +131,9 @@ export class Menu {
       return;
     }
     ctx.fillStyle = "#0b0f14";
-    ctx.fillRect(0, 0, 256, 240);
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(0, VY);
 
     ctx.fillStyle = "#f2c94c";
     ctx.font = "bold 16px monospace";
@@ -268,9 +277,11 @@ export class Menu {
       ctx.textAlign = "center";
       ctx.fillText("BACK", 128, 222);
     }
+    ctx.restore();
   }
 
   tap(x, y) {
+    y -= VY;
     if (this.screen === "main") {
       for (let i = 0; i < MAIN_ITEMS.length; i++) {
         const itemY = 98 + i * 22;

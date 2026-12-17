@@ -58,7 +58,7 @@ function mcp_tools(): array
     return [
         [
             'name' => 'create_survival_map',
-            'description' => 'Generate a new, validated 13x13 Battle City survival map with the configured AI providers (Gemini, OpenRouter GLM, Groq, Cerebras, optional custom; failover in order) and return {rows, meta}. Invalid model output is retried/corrected and finally replaced by a procedural fallback.',
+            'description' => 'Generate a new, validated 17x13 Battle City survival map with the configured AI providers (Gemini, OpenRouter GLM, Groq, Cerebras, optional custom; failover in order) and return {rows, meta}. Invalid model output is retried/corrected and finally replaced by a procedural fallback.',
             'inputSchema' => [
                 'type' => 'object',
                 'properties' => [
@@ -70,16 +70,16 @@ function mcp_tools(): array
         ],
         [
             'name' => 'validate_survival_map',
-            'description' => 'Validate a candidate 13x13 survival map: allowed tiles, fixed base rows, spawn cells, tile counts, full reachability from every spawn and open area around spawns.',
+            'description' => 'Validate a candidate 17x13 survival map: allowed tiles, fixed base rows, spawn cells, tile counts, full reachability from every spawn and open area around spawns.',
             'inputSchema' => [
                 'type' => 'object',
                 'properties' => [
                     'rows' => [
                         'type' => 'array',
                         'items' => ['type' => 'string'],
-                        'minItems' => 13,
-                        'maxItems' => 13,
-                        'description' => '13 row strings of 13 characters each. Legend: . empty, B brick, S steel, W water, T bush, I ice, E eagle.',
+                        'minItems' => 17,
+                        'maxItems' => 17,
+                        'description' => '17 row strings of 13 characters each. Legend: . empty, B brick, S steel, W water, T bush, I ice, E eagle.',
                     ],
                 ],
                 'required' => ['rows'],
@@ -182,7 +182,7 @@ switch ($method) {
                     'specification' => survival_map_spec(),
                     'user_prompt_example' => survival_user_prompt('river crossing with narrow bridges', 424242, 1),
                     'themes' => MAP_THEMES,
-                    'output_format' => '{"rows":["...13 chars...", ... 13 rows]}',
+                    'output_format' => '{"rows":["...13 chars...", ... 17 rows]}',
                 ];
             } elseif ($name === 'validate_survival_map') {
                 $rows = $args['rows'] ?? null;

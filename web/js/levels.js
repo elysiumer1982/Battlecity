@@ -1,20 +1,25 @@
 // Tile legend: . empty  B brick  S steel  W water  T bush  I ice  E eagle (base)
 export const TILE = 16;
-export const GRID = 13;
-export const EAGLE = { row: 12, col: 6 };
-export const PLAYER_SPAWN = { row: 12, col: 9 };
+export const GRID = 13; // columns
+export const ROWS = 17; // 13 + 4 extra rows above the base
+export const EAGLE = { row: 16, col: 6 };
+export const PLAYER_SPAWN = { row: 16, col: 9 };
 // Co-op partner starts on the other side of the eagle.
-export const ALLY_SPAWN = { row: 12, col: 3 };
+export const ALLY_SPAWN = { row: 16, col: 3 };
 export const ENEMY_SPAWNS = [
   { row: 0, col: 0 },
   { row: 0, col: 6 },
   { row: 0, col: 12 },
 ];
 // Brick tiles around the eagle; the shovel power-up turns these into steel for a while.
-export const BASE_RING = [[11, 4], [11, 5], [11, 6], [11, 7], [11, 8], [12, 4], [12, 5], [12, 7], [12, 8]];
+export const BASE_RING = [[15, 4], [15, 5], [15, 6], [15, 7], [15, 8], [16, 4], [16, 5], [16, 7], [16, 8]];
 
 export const LEVELS = [
   [
+    ".............",
+    ".BB.BB.BB.BB.",
+    ".............",
+    ".B.B.B.B.B.B.",
     ".............",
     ".BB.BB.BB.BB.",
     ".BB.BB.BB.BB.",
@@ -30,6 +35,10 @@ export const LEVELS = [
     "....BBEBB....",
   ],
   [
+    ".............",
+    "..S.......S..",
+    ".............",
+    ".TT.BB.BB.TT.",
     "..S.B...B.S..",
     "S..BB.B.BB..S",
     "....TT.TT....",
@@ -45,6 +54,10 @@ export const LEVELS = [
     "....BBEBB....",
   ],
   [
+    ".............",
+    "..SS.....SS..",
+    ".............",
+    ".B.BBB.BBB.B.",
     "..SS.B.B.SS..",
     "...BBB.BBB...",
     ".B.BWB.BWB.B.",
@@ -64,7 +77,7 @@ export const LEVELS = [
 // Returns a mutable grid of chars and throws a readable error for malformed levels.
 export function parseLevel(rows, index = 0) {
   const label = `level ${index + 1}`;
-  if (rows.length !== GRID) throw new Error(`${label}: expected ${GRID} rows, got ${rows.length}`);
+  if (rows.length !== ROWS) throw new Error(`${label}: expected ${ROWS} rows, got ${rows.length}`);
   rows.forEach((row, r) => {
     if (row.length !== GRID) throw new Error(`${label}: row ${r} has length ${row.length}, expected ${GRID}`);
   });

@@ -3,7 +3,7 @@
 // which strands enemies and can make a stage impossible to clear.
 //
 // Run: node scripts/check-levels.mjs
-import { LEVELS, GRID, ENEMY_SPAWNS, parseLevel } from "../web/js/levels.js";
+import { LEVELS, GRID, ROWS, ENEMY_SPAWNS, parseLevel } from "../web/js/levels.js";
 
 // Steel, water and the eagle block enemy tanks for good.
 const HARD = new Set(["S", "W", "E"]);
@@ -22,7 +22,7 @@ function flood(grid, start, solid) {
     for (const [dr, dc] of DIRECTIONS) {
       const nr = r + dr;
       const nc = c + dc;
-      if (nr < 0 || nc < 0 || nr >= GRID || nc >= GRID) continue;
+      if (nr < 0 || nc < 0 || nr >= ROWS || nc >= GRID) continue;
       const key = nr + "," + nc;
       if (seen.has(key) || solid.has(grid[nr][nc])) continue;
       seen.add(key);
@@ -45,7 +45,7 @@ LEVELS.forEach((rows, index) => {
   }
 
   let nonHard = 0;
-  for (let r = 0; r < GRID; r++) {
+  for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < GRID; c++) {
       if (!HARD.has(grid[r][c])) nonHard += 1;
     }

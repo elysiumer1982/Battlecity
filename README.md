@@ -10,7 +10,7 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.9.4`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.9.4.apk>
+- Direct APK (`v0.10.0`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.10.0.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). From `v0.5.0` on the APK is
 signed with a stable release key, so newer versions install straight over older ones. Builds up to
@@ -35,7 +35,7 @@ opens the second-level menu: **1 PLAYER**, **2 PLAYERS (AI CO-OP)**, **BACK**.
   `SV<stage>` on the board.
 - **1 PLAYER / 2 PLAYERS (AI CO-OP)**: solo run with 3 lives, or a second blue tank driven by the
   AI that fights alongside you and respawns on its own (3 lives each, shared score). Above the
-  touch D-pad (or with `T` on a keyboard) you can switch the ally between **ATTACK** and
+  touch joystick (or with `T` on a keyboard) you can switch the ally between **ATTACK** and
   **DEFENCE**: in ATTACK the ally rushes the nearest enemy and grabs power-ups when they appear,
   breaking bricks on its route; in DEFENCE it actively guards the eagle: it aims and fires at the
   enemy closest to the base, moves between firing lanes inside the base perimeter instead of
@@ -67,6 +67,14 @@ alerts are documented in [`docs/MONITORING.md`](docs/MONITORING.md); a 70.5-seco
 (including the Grafana Cloud dashboard and updated 26-panel review) is at
 [`docs/media/battlecity-monitoring.mp4`](docs/media/battlecity-monitoring.mp4).
 
+The battlefield is a **17×13** tile grid (the classic 13×13 layout plus four extra rows above
+the base) in both campaign and survival. The canvas scales to fit both the available width and
+height, recalculating when the viewport, orientation or visible chrome changes so the map and
+controls fit in portrait without scrolling. On touch devices, movement uses a virtual joystick:
+drag away from the centre (with a small deadzone) in any direction and the knob clamps at the
+edge while the tank follows the dominant of the four directions; a second finger on **FIRE**
+shoots while you hold the stick.
+
 Enemy tanks have distinct silhouettes as well as colors: Basic has a standard hull, Fast has
 slim tracks and a long thin barrel, and Armor has heavy tracks and a wide blocky turret. The
 right HUD shows the 20-enemy roster as type-specific tank icons (Basic, Fast and Armor grouped),
@@ -86,12 +94,12 @@ shells pass through each other.
 Menu: `Up/Down` select, `Enter/Space` confirm, tap or click an item; in Help `Left/Right` flips
 pages, `Enter/Esc` or the on-screen **BACK** row (same yellow label + tank cursor as Options)
 returns to the previous screen; in Options `Enter` toggles the row. The menu is the hub: the
-sign-in form and the leaderboard are shown there. In a game they are hidden, the on-screen D-pad
-and FIRE appear on touch devices, and three buttons sit right above the map: **EXIT** (back to the
-menu), **PAUSE/RESUME** (same as `P`) and **HELP** (opens the Help pages as an overlay with the
-game frozen; BACK returns to the same game and resumes it). In co-op, **ATTACK** / **DEFENCE**
-buttons sit above the D-pad on touch devices and above the map in desktop web mode, so both
-control the mode (`T` toggles the same modes on keyboard). In game:
+sign-in form and the leaderboard are shown there. In a game they are hidden, the on-screen
+virtual joystick and FIRE appear on touch devices, and three buttons sit right above the map:
+**EXIT** (back to the menu), **PAUSE/RESUME** (same as `P`) and **HELP** (opens the Help pages as
+an overlay with the game frozen; BACK returns to the same game and resumes it). In co-op,
+**ATTACK** / **DEFENCE** buttons sit above the joystick on touch devices and above the map in
+desktop web mode, so both control the mode (`T` toggles the same modes on keyboard). In game:
 arrows / WASD move, `Space` fire, `P` pause, `M` mute, `V` vibration, `Enter` restart (returns
 to the menu).
 
@@ -155,7 +163,7 @@ transaction and deletes both temporary scripts afterwards. Re-running is safe.
 Optional post-install hooks (need `GITHUB_TOKEN` in `deploy.env`):
 - `-UpdateApiBaseUrl` sets the repository variable `API_BASE_URL` to the new
   `<PUBLIC_URL>/api/`;
-- `-ReleaseTag v0.9.4` also creates that git tag on the current `main` commit, so GitHub Actions
+- `-ReleaseTag v0.10.0` also creates that git tag on the current `main` commit, so GitHub Actions
   publishes a release-signed APK that points at the new API (push `main` first).
 
 The full pipeline description, verification checklist and the maintenance rule for future

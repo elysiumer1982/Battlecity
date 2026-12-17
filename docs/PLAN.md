@@ -7,7 +7,7 @@ Gate rule: a milestone is done only when its validation checklist passes and the
 ## M1 — playable web game (3 stages)
 
 Deliverables
-- `web/index.html`, `web/js/*` ES modules, Canvas 2D, 13×13 tile grid
+- `web/index.html`, `web/js/*` ES modules, Canvas 2D, 17×13 tile grid (13 columns × 17 rows)
 - player tank (move, fire, one bullet at a time), 3 enemy types (basic, fast, armor), 20 enemies per stage
 - brick walls (destructible), steel walls (indestructible without Star), water, bushes, ice
 - Eagle base: one hit ends the game
@@ -467,3 +467,39 @@ Validation
   * body-blocks only shells whose path to the eagle is actually clear; shells stopped by an
     intact base-ring brick are no longer treated as suicide threats (`allyBulletThreatensBase`
     treats B/S as blockers). Shipped in `v0.9.4`.
+- M29: done. 17×13 battlefield (+4 rows), adaptive canvas fit and Android virtual joystick
+  (portrait only; no landscape-specific side controls):
+  * `web/js/levels.js`: `ROWS = 17` (columns remain `GRID = 13`), eagle/player/ally spawns/base
+    ring shifted down to rows 15-16, four new rows prepended to all three campaign levels;
+    `parseLevel` checks 17 rows. `web/js/game.js`: `FIELD_W`/`FIELD_H` replace the square
+    `FIELD`; pathfinding (Dijkstra), bounds, collision, bullet/ray tests, ally shot/dodge/threat
+    checks, power-up spawn, freeze/melt loops and `BASE_RING_SET` all use `ROWS` × `GRID`.
+    `web/js/render.js`: canvas grows to 256×304 (16px margins, 32px sidebar), HUD right column
+    and `web/js/menu.js` 256×240 layouts vertically centered (`VY`), menu taps offset by `VY`.
+  * Survival map schema migrated to 17×13 end-to-end: offline validator/generator/fallback in
+    `web/js/mapgen.js` + `web/js/survival.js` (`ROWS`, base rows 15/16, 17-row fallback), API
+    `api/src/Maps.php` (prompt, example, validator, repair, 300-attempt fallback, error
+    messages, 17-row fixed fallback) and `api/mcp.php` tool descriptions/`minItems`/`maxItems`.
+  * Adaptive fit in `web/js/main.js` (`fitScreen`): measures `visualViewport` width/height,
+    caps width at `min(96vw, 768px)`, subtracts visible game bar, desktop ally-mode bar and touch
+    controls in game (and the hints/account/leaderboard block in the menu), scales the 256×304
+    canvas to fit both axes, sets `main` width to the canvas in game, and re-runs on
+    resize/orientation/visualViewport changes, `syncChrome`, and a `ResizeObserver` on
+    chrome/menu sections. CSS `#screen` is centered with `aspect-ratio: 256 / 304`; body uses
+    `min-height: 100%` so short viewports can scroll instead of clipping.
+  * Android touch movement replaced the 4-button D-pad with a circular `#joystick` +
+    `#joystick-knob` (a11y label, pointer capture, 12%-width deadzone, ~34%-width clamped knob
+    travel, dominant-axis 4-way quantization, `.active` styling). FIRE uses its own pointer
+    capture so a second finger can fire while moving; joystick resets on blur, visibility
+    change, menu/exit, Help overlay, start and pause. `ATTACK`/`DEFENCE` stay above the joystick;
+    keyboard arrows/WASD, `T`, and desktop `#ally-mode-web` are unchanged. Touch controls hide
+    on the menu/overlay and appear for coarse pointers only during play.
+  * Validation: `node scripts/check-levels.mjs` passes all 3 levels (level 1 reach 217/217,
+    level 2 196/196, level 3 192/192); PHP lint on `Maps.php`/`mcp.php` and a CLI test confirm
+    the fallback map is valid 17×13 with fixed base rows 15/16 and extract/repair work; Node
+    syntax checks and a 1,800-step co-op simulation pass with 17×13 grid invariants; Chrome
+    headless CDP checks confirm desktop menu/game/overlay fit (1280×900, 760×480 game) and
+    mobile (390×844, coarse touch) menu/solo/co-op fit with visible joystick/FIRE, upward
+    joystick drag moves the player from y=256 to y=211 (x unchanged), knob transform clamps to
+    `translate(0px, -40px)`, resets on release, and a simultaneous second touch fires a bullet;
+    desktop/mobile screenshots reviewed. Docs updated (README, MAPS, API, PLAN).
