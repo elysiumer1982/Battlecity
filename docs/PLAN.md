@@ -552,3 +552,27 @@ Validation
     and login+submit posts tester score 700; zero runtime/console errors. Screenshots reviewed
     (menu, scores, search, modal, success). Deployed live, search smoke-tested on host, APK
     `v0.12.0` verified.
+- M32: done (bugfix). Game no longer hangs after player death:
+  * Root causes: (1) co-op human dies on last life while the AI ally is still alive:
+    `state="dead"` `respawnPlayers()` only looked at `tryRespawn()` results, so the living
+    ally counted as failure, the `lives<=0 && lives2<=0` gameover check was false, and the
+    game looped in `state="dead"` forever with the ally never updated; (2) when a dead
+    player's/ally's spawn tile was occupied by an enemy, `respawnPlayers()` retried every
+    0.3 s while `state="dead"` froze the world, so the blocking enemy could never move and
+    the game hung; (3) if the ally lost its last life while the human was already out,
+    `tickAllyRespawn()` retried forever with both tanks dead.
+  * Fix: `respawnPlayers()` now keeps playing if any tank is alive or any side still has
+    lives; a blocked respawn sets a retry timer and returns to `state="play"` so the world
+    keeps updating; new `tickPlayerRespawn()` mirrors ally respawn (0.3 s retry while
+    playing, respawns with 2 s shield when spawn clears); `tickAllyRespawn()` stops when
+    `lives2<=0`; `killPlayer()` ends the run after the 1.2 s pause when the ally's final
+    death leaves the human already out; `update()` ticks player respawn during play.
+    Normal solo 1.2 s death pause/respawn and final-death gameover are unchanged.
+  * Validation: Node death/respawn suite passes 8 scenarios — solo normal pause+respawn
+    (2 lives, shield), solo final -> gameover, co-op human last life with living ally
+    continues (`state=play`, ally moves), co-op human out + ally respawns alone then ally
+    final death -> gameover, ally out while human lives=0 alive keeps playing until human
+    final death, spawn tile blocked by frozen enemy exits dead pause to `state=play` and
+    respawns once cleared, both tanks sunk by Melt with 0 lives -> gameover, both respawn
+    together with lives remaining. JS syntax + level checks pass; deployed live and
+    verified hash/release `v0.12.1` APK.
