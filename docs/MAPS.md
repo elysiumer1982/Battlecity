@@ -1,6 +1,6 @@
 # Survival maps (GLM + MCP)
 
-Survival mode generates a new 13x13 map at the start of every stage. Generation happens on the
+Survival mode generates a new 17x13 map at the start of every stage. Generation happens on the
 API (`api/src/Maps.php`, endpoint `POST /api/maps/survival`) and is also exposed as MCP tools
 (`api/mcp.php`) so AI agents can create or validate maps.
 
@@ -85,17 +85,17 @@ plenty for typical traffic; the fallback generator covers 429 bursts and outages
 
 System prompt (`survival_map_spec()`):
 
-- 13x13 grid, legend: `.` empty, `B` brick (destructible → counts as passable for reachability),
-  `S` steel, `W` water, `T` bush, `I` ice, `E` eagle.
-- Fixed cells: row 12 = `....BBEBB....`, row 11 = `....BBBBB....`, enemy spawns `(0,0) (0,6) (0,12)`
-  empty; player spawn `(12,9)`, ally spawn `(12,3)` are empty via row 12.
+- 17x13 grid (rows 0..16, columns 0..12), legend: `.` empty, `B` brick (destructible → counts as
+  passable for reachability), `S` steel, `W` water, `T` bush, `I` ice, `E` eagle.
+- Fixed cells: row 16 = `....BBEBB....`, row 15 = `....BBBBB....`, enemy spawns `(0,0) (0,6) (0,12)`
+  empty; player spawn `(16,9)`, ally spawn `(16,3)` are empty via row 16.
 - Reachability: steel/water/eagle never enclose a pocket — flood fill from each of the three enemy
   spawns and the player spawn through non-`S/W/E` tiles must visit every non-`S/W/E` tile.
   Open-area rule: flood fill through only `. T I` from each of the five spawns must reach at least
   20 tiles (no spawn boxed in by bricks).
 - Count limits: bricks 18-62, steel 2-16, water 0-10, ice 0-14, bush 0-14.
-- Includes one valid example map and the exact output shape `{"rows":[...]}` with a reminder not
-  to copy the example.
+- Includes one valid 17-row example map and the exact output shape `{"rows":[...]}` with a
+  reminder not to copy the example.
 - The user prompt adds a randomly chosen theme (12 themes), a random seed and a difficulty 1-10
   and repeats the checking instructions.
 
@@ -103,7 +103,7 @@ System prompt (`survival_map_spec()`):
 
 1. `survival_extract_rows()` takes the JSON object (also accepting code fences/extra text).
 2. `survival_repair_map()` fixes minor violations without breaking reachability:
-   - restores rows 11/12, empties enemy spawn cells, moves stray `E` out;
+   - restores rows 15/16, empties enemy spawn cells, moves stray `E` out;
    - trims over-limit `T/I/W/S/B` down to the maximum by turning excess tiles into `.`
      (removal cannot disconnect anything);
    - adds missing minimum steel (2) and bricks (18) only on cells where the structural checks
@@ -137,7 +137,7 @@ Tools:
 | Tool | Arguments | Returns |
 | --- | --- | --- |
 | `create_survival_map` | `{theme?: string, difficulty?: 1..10}` | `{rows, meta}` |
-| `validate_survival_map` | `{rows: string[13]}` | `{valid, errors[], stats}` (`isError: true` when invalid) |
+| `validate_survival_map` | `{rows: string[17]}` (each 13 chars) | `{valid, errors[], stats}` (`isError: true` when invalid) |
 | `get_map_prompt` | `{}` | `{system_prompt, specification, user_prompt_example, themes, output_format}` |
 
 Example:

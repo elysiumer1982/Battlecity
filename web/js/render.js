@@ -1,11 +1,11 @@
-import { TILE, GRID, EAGLE } from "./levels.js";
-import { FIELD, TANK, BULLET, TOTAL_ENEMIES, BASE_FALL_TIME } from "./game.js";
+import { TILE, GRID, ROWS, EAGLE } from "./levels.js";
+import { FIELD_W, FIELD_H, TANK, BULLET, TOTAL_ENEMIES, BASE_FALL_TIME } from "./game.js";
 import { tankSprite, eagleSprite } from "./sprites.js";
 
-export const W = 256;
-export const H = 240;
 const OX = 16;
 const OY = 16;
+export const W = OX + FIELD_W + 32;
+export const H = OY + FIELD_H + OY;
 
 const C = {
   brick: "#b5532a", brickDark: "#5e2409", steel: "#aab5c0", steelLight: "#dfe7ef", steelDark: "#5d6873",
@@ -95,7 +95,7 @@ function drawBase(ctx, game) {
 
 function drawField(ctx, game, t) {
   const g = game.grid;
-  for (let r = 0; r < GRID; r++) {
+  for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < GRID; c++) {
       const ch = g[r][c];
       const x = c * TILE, y = r * TILE;
@@ -127,7 +127,7 @@ function drawField(ctx, game, t) {
   }
   ctx.fillStyle = C.hud;
   for (const b of game.bullets) ctx.fillRect(Math.round(b.x), Math.round(b.y), BULLET, BULLET);
-  for (let r = 0; r < GRID; r++) {
+  for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < GRID; c++) {
       if (g[r][c] === "T") drawBush(ctx, c * TILE, r * TILE);
     }
@@ -153,6 +153,7 @@ function drawPowerup(ctx, pu, t) {
 function drawHud(ctx, game, muted) {
   text(ctx, `SCORE ${String(game.score).padStart(6, "0")}`, 4, 4);
   const remaining = game.remainingEnemies;
+  const hy = Math.round((H - 240) / 2);
   const counts = game.remainingByType || { basic: remaining, fast: 0, armor: 0 };
   const icons = {
     basic: tankSprite("basic", 0, 0),
@@ -164,17 +165,17 @@ function drawHud(ctx, game, muted) {
     for (let i = 0; i < (counts[type] || 0); i++) order.push(type);
   }
   for (let i = 0; i < order.length; i++) {
-    ctx.drawImage(icons[order[i]], 227 + (i % 2) * 12, 22 + Math.floor(i / 2) * 11, 10, 10);
+    ctx.drawImage(icons[order[i]], 227 + (i % 2) * 12, hy + 22 + Math.floor(i / 2) * 11, 10, 10);
   }
-  ctx.drawImage(tankSprite("player", 0, 0, 0), 228, 144, 8, 8);
-  text(ctx, `x${Math.max(0, game.lives)}`, 239, 148);
+  ctx.drawImage(tankSprite("player", 0, 0, 0), 228, hy + 144, 8, 8);
+  text(ctx, `x${Math.max(0, game.lives)}`, 239, hy + 148);
   if (game.ally) {
-    ctx.drawImage(tankSprite("ally", 0, 0, 0), 228, 155, 8, 8);
-    text(ctx, `x${Math.max(0, game.lives2)}`, 239, 159);
+    ctx.drawImage(tankSprite("ally", 0, 0, 0), 228, hy + 155, 8, 8);
+    text(ctx, `x${Math.max(0, game.lives2)}`, 239, hy + 159);
   }
-  text(ctx, `ST ${game.stage + 1}`, 230, 174);
-  text(ctx, `${TOTAL_ENEMIES - remaining}/${TOTAL_ENEMIES}`, 230, 184);
-  text(ctx, muted ? "M:OFF" : "M:ON", 230, 204);
+  text(ctx, `ST ${game.stage + 1}`, 230, hy + 174);
+  text(ctx, `${TOTAL_ENEMIES - remaining}/${TOTAL_ENEMIES}`, 230, hy + 184);
+  text(ctx, muted ? "M:OFF" : "M:ON", 230, hy + 204);
 }
 
 function overlay(ctx, game) {
@@ -200,7 +201,7 @@ export function render(ctx, game, t, { paused = false, muted = false, fx = null 
   ctx.save();
   ctx.translate(OX + sx, OY + sy);
   ctx.fillStyle = "#111111";
-  ctx.fillRect(-sx, -sy, FIELD, FIELD);
+  ctx.fillRect(-sx, -sy, FIELD_W, FIELD_H);
   drawField(ctx, game, t);
   if (fx) fx.draw(ctx);
   ctx.restore();

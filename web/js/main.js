@@ -18,7 +18,10 @@ const menu = new Menu();
 const fx = new Effects();
 window.battleCity = game;
 
+const main = document.querySelector("main");
 const touch = document.getElementById("touch");
+const joystick = document.getElementById("joystick");
+const joystickKnob = document.getElementById("joystick-knob");
 const allyModeWrap = document.getElementById("ally-mode");
 const allyModeWebWrap = document.getElementById("ally-mode-web");
 const allyModeButtons = document.querySelectorAll("[data-ally-mode]");
@@ -39,6 +42,8 @@ try {
   if (saved === "attack" || saved === "defend") allyMode = saved;
 } catch {}
 const held = [];
+let joyDir = null;
+let joyPointer = null;
 const KEYS = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
 
 function press(dir) {
@@ -51,7 +56,25 @@ function release(dir) {
 }
 
 function currentDir() {
+  if (joyDir !== null) return joyDir;
   return held.length ? held[held.length - 1] : null;
+}
+
+function resetJoystick(releaseCapture = true) {
+  const id = joyPointer;
+  joyPointer = null;
+  joyDir = null;
+  if (joystickKnob) joystickKnob.style.transform = "translate(0px, 0px)";
+  if (joystick) joystick.classList.remove("active");
+  if (releaseCapture && id !== null && joystick && joystick.hasPointerCapture && joystick.hasPointerCapture(id)) {
+    try { joystick.releasePointerCapture(id); } catch {}
+  }
+}
+
+function resetInputs() {
+  held.length = 0;
+  fire = false;
+  resetJoystick();
 }
 
 function isOver() {
@@ -83,6 +106,34 @@ function setAllyMode(mode) {
   syncAllyModeUi();
 }
 
+// Fits the 256x304 canvas inside the visible viewport using both width and height, leaving room
+// for the game bar, ally-mode buttons and touch controls while they are shown.
+function fitScreen() {
+  const vv = window.visualViewport;
+  const vw = vv && vv.width ? vv.width : window.innerWidth;
+  const vh = vv && vv.height ? vv.height : window.innerHeight;
+  const inGame = !menu.active;
+  const maxW = Math.min(vw * 0.96, 768);
+  let chromeH = 0;
+  if (inGame) {
+    if (gameBar && !gameBar.hidden) chromeH += gameBar.offsetHeight + 8;
+    if (allyModeWebWrap && !allyModeWebWrap.hidden) chromeH += allyModeWebWrap.offsetHeight + 8;
+    if (touch && !touch.hidden) chromeH += touch.offsetHeight + 10;
+    chromeH += 8;
+  } else {
+    // Menu keeps room for the hints, account form and leaderboard below the canvas.
+    const outside = main ? main.offsetHeight - canvas.offsetHeight : Math.max(0, vh * 0.06);
+    chromeH = Math.max(0, outside) + 8;
+  }
+  const maxH = Math.max(120, vh - chromeH);
+  const scale = Math.max(0.35, Math.min(maxW / W, maxH / H));
+  const cw = Math.max(1, Math.round(W * scale));
+  const ch = Math.max(1, Math.round(H * scale));
+  canvas.style.width = `${cw}px`;
+  canvas.style.height = `${ch}px`;
+  if (main) main.style.width = inGame ? `${cw}px` : "";
+}
+
 function syncChrome() {
   document.body.classList.toggle("in-menu", menu.active);
   document.body.classList.toggle("in-game", !menu.active);
@@ -90,6 +141,7 @@ function syncChrome() {
   if (gameBar) gameBar.hidden = menu.active;
   syncAllyModeUi();
   syncPauseButton();
+  fitScreen();
 }
 
 function startGame(action) {
@@ -104,8 +156,7 @@ function startGame(action) {
   menu.active = false;
   overlayActive = false;
   paused = false;
-  held.length = 0;
-  fire = false;
+  resetInputs();
   survivalNextPromise = null;
   game.drainEvents();
   game.start(players, { survival: false });
@@ -132,8 +183,7 @@ async function startSurvival(players) {
   menu.active = false;
   overlayActive = false;
   paused = false;
-  held.length = 0;
-  fire = false;
+  resetInputs();
   survivalNextPromise = null;
   game.drainEvents();
   game.start(players, { survival: true, map: res.rows });
@@ -163,8 +213,7 @@ function showMenu() {
   survivalNextPromise = null;
   survivalStarting = false;
   paused = false;
-  held.length = 0;
-  fire = false;
+  resetInputs();
   haptics.stop();
   audio.setEngine(false);
   audio.stopStageTrack();
@@ -179,8 +228,7 @@ function openHelpFromGame() {
   overlayActive = true;
   menu.screen = "help";
   menu.helpPage = 0;
-  held.length = 0;
-  fire = false;
+  resetInputs();
   haptics.stop();
   audio.setEngine(false);
   audio.pauseStageTrack();
@@ -191,8 +239,7 @@ function closeHelpOverlay() {
   if (!overlayActive) return;
   overlayActive = false;
   menu.showMain(false);
-  held.length = 0;
-  fire = false;
+  resetInputs();
   syncChrome();
   if (!paused) audio.resumeStageTrack();
 }
@@ -209,6 +256,7 @@ function restart() {
 function setPaused(next) {
   paused = next;
   if (paused) {
+    resetInputs();
     haptics.stop();
     audio.setEngine(false);
     audio.pauseStageTrack();
@@ -302,18 +350,23 @@ window.addEventListener("keyup", (e) => {
 });
 
 window.addEventListener("blur", () => {
-  held.length = 0;
-  fire = false;
+  resetInputs();
   haptics.stop();
 });
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
-    held.length = 0;
-    fire = false;
+    resetInputs();
     haptics.stop();
   }
 });
+
+window.addEventListener("resize", fitScreen);
+window.addEventListener("orientationchange", fitScreen);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", fitScreen);
+  window.visualViewport.addEventListener("scroll", fitScreen);
+}
 
 canvas.addEventListener("pointerdown", (e) => {
   if (menu.loadingMessage) return;
@@ -357,16 +410,49 @@ for (const btn of allyModeButtons) {
   });
 }
 
-for (const btn of document.querySelectorAll("[data-dir]")) {
-  const dir = Number(btn.dataset.dir);
-  btn.addEventListener("pointerdown", (e) => {
+function updateJoystick(e) {
+  if (!joystick) return;
+  const rect = joystick.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const radius = Math.max(1, rect.width / 2);
+  const dx = e.clientX - cx;
+  const dy = e.clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  // 24% of half-width = ~12% of total width; below it the stick rests at centre.
+  if (dist < radius * 0.24) {
+    joyDir = null;
+    if (joystickKnob) joystickKnob.style.transform = "translate(0px, 0px)";
+    return;
+  }
+  const travel = radius * 0.68;
+  const k = dist > travel ? travel / dist : 1;
+  if (joystickKnob) {
+    joystickKnob.style.transform = `translate(${Math.round(dx * k)}px, ${Math.round(dy * k)}px)`;
+  }
+  if (Math.abs(dx) >= Math.abs(dy)) joyDir = dx > 0 ? 1 : 3;
+  else joyDir = dy > 0 ? 2 : 0;
+}
+
+if (joystick) {
+  joystick.addEventListener("pointerdown", (e) => {
     e.preventDefault();
-    btn.setPointerCapture(e.pointerId);
-    if (menu.active || overlayActive) return;
-    press(dir);
+    if (menu.active || overlayActive || joyPointer !== null) return;
+    joyPointer = e.pointerId;
+    try { joystick.setPointerCapture(e.pointerId); } catch {}
+    joystick.classList.add("active");
+    updateJoystick(e);
+  });
+  joystick.addEventListener("pointermove", (e) => {
+    if (e.pointerId !== joyPointer) return;
+    e.preventDefault();
+    updateJoystick(e);
   });
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-    btn.addEventListener(type, () => release(dir));
+    joystick.addEventListener(type, (e) => {
+      if (e.pointerId !== joyPointer) return;
+      resetJoystick(false);
+    });
   }
 }
 
@@ -381,7 +467,7 @@ for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
   fireBtn.addEventListener(type, () => { fire = false; });
 }
 
-// A long press on the canvas or the D-pad should not select text or open a context
+// A long press on the canvas or the touch controls should not select text or open a context
 // menu: that is what makes Android buzz on its own.
 for (const el of [canvas, touch]) {
   el.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -389,6 +475,22 @@ for (const el of [canvas, touch]) {
 
 initAccount();
 syncChrome();
+
+// Keep the fit in sync when chrome or menu sections change height (e.g. leaderboard loads).
+if (typeof ResizeObserver !== "undefined") {
+  let fitQueued = false;
+  const ro = new ResizeObserver(() => {
+    if (fitQueued) return;
+    fitQueued = true;
+    requestAnimationFrame(() => {
+      fitQueued = false;
+      fitScreen();
+    });
+  });
+  for (const el of [gameBar, allyModeWebWrap, touch, document.querySelector(".keys"), document.getElementById("account"), document.getElementById("board")]) {
+    if (el) ro.observe(el);
+  }
+}
 
 let last = performance.now();
 function frame(now) {

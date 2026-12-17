@@ -1,6 +1,7 @@
-import { TILE, GRID, PLAYER_SPAWN, ALLY_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js";
+import { TILE, GRID, ROWS, PLAYER_SPAWN, ALLY_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js";
 
-export const FIELD = GRID * TILE;
+export const FIELD_W = GRID * TILE;
+export const FIELD_H = ROWS * TILE;
 export const TANK = 15;
 export const BULLET = 4;
 export const TOTAL_ENEMIES = 20;
@@ -396,10 +397,10 @@ export class Game {
     let c = Math.floor((a.x + TANK / 2) / TILE);
     const er = Math.floor((e.y + TANK / 2) / TILE);
     const ec = Math.floor((e.x + TANK / 2) / TILE);
-    for (let i = 0; i < GRID; i++) {
+    for (let i = 0; i < ROWS; i++) {
       r += dy;
       c += dx;
-      if (r < 0 || c < 0 || r >= GRID || c >= GRID) return false;
+      if (r < 0 || c < 0 || r >= ROWS || c >= GRID) return false;
       if (r === er && c === ec) return true;
       const ch = this.grid[r][c];
       if (ch === "B" || ch === "S" || ch === "E") return false;
@@ -417,10 +418,10 @@ export class Game {
       if (hits(bx, by, BULLET, x, y, size)) return true;
       bx += dx * speed * step;
       by += dy * speed * step;
-      if (bx < 0 || by < 0 || bx + BULLET > FIELD || by + BULLET > FIELD) return false;
+      if (bx < 0 || by < 0 || bx + BULLET > FIELD_W || by + BULLET > FIELD_H) return false;
       const c = Math.floor((bx + BULLET / 2) / TILE);
       const r = Math.floor((by + BULLET / 2) / TILE);
-      if (r < 0 || c < 0 || r >= GRID || c >= GRID) return false;
+      if (r < 0 || c < 0 || r >= ROWS || c >= GRID) return false;
       if (SOLID_BULLET.has(this.grid[r][c])) return false;
     }
     return false;
@@ -450,7 +451,7 @@ export class Game {
     for (const [dc, dr] of steps) {
       const r = start.r + dr;
       const c = start.c + dc;
-      if (r < 0 || c < 0 || r >= GRID || c >= GRID) continue;
+      if (r < 0 || c < 0 || r >= ROWS || c >= GRID) continue;
       if (!".TI".includes(this.grid[r][c])) continue;
       if (this.allTanks().some((o) => o !== a && o.alive && hits(c * TILE, r * TILE, TILE, o.x, o.y, TANK))) continue;
       if (!this.allyCellSafe(r, c)) continue;
@@ -503,7 +504,7 @@ export class Game {
     let alignedScore = Infinity;
     let fallback = null;
     let fallbackScore = Infinity;
-    for (let r = 0; r < GRID; r++) {
+    for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < GRID; c++) {
         if (!".TI".includes(this.grid[r][c])) continue;
         const de = Math.abs(r - EAGLE.row) + Math.abs(c - EAGLE.col);
@@ -545,11 +546,11 @@ export class Game {
     return this.allyDefendStance(a, target);
   }
 
-  // Dijkstra on the 13x13 tile grid. Steel/water/eagle block; bricks cost extra and can be
+  // Dijkstra on the 17x13 tile grid. Steel/water/eagle block; bricks cost extra and can be
   // included when breakBricks is true (never the bricks that protect the eagle).
   allyPathFind(start, goal, breakBricks) {
     if (start.r === goal.r && start.c === goal.c) return [];
-    const n = GRID * GRID;
+    const n = ROWS * GRID;
     const dist = new Array(n).fill(Infinity);
     const prev = new Array(n).fill(-1);
     const done = new Array(n).fill(false);
@@ -569,7 +570,7 @@ export class Game {
       for (let d = 0; d < 4; d++) {
         const nr = ur + DIRS[d][1];
         const nc = uc + DIRS[d][0];
-        if (nr < 0 || nc < 0 || nr >= GRID || nc >= GRID) continue;
+        if (nr < 0 || nc < 0 || nr >= ROWS || nc >= GRID) continue;
         const ch = this.grid[nr][nc];
         const idx = nr * GRID + nc;
         if (ch === "S" || ch === "W" || ch === "E") continue;
@@ -597,10 +598,11 @@ export class Game {
     const x0 = a.x + TANK / 2;
     const y0 = a.y + TANK / 2;
     const seen = new Set();
-    for (let step = 0; step <= GRID * TILE * 2; step += 4) {
+    const maxDist = Math.max(FIELD_W, FIELD_H) * 2;
+    for (let step = 0; step <= maxDist; step += 4) {
       const px = x0 + dx * step;
       const py = y0 + dy * step;
-      if (px < 0 || py < 0 || px >= FIELD || py >= FIELD) return true;
+      if (px < 0 || py < 0 || px >= FIELD_W || py >= FIELD_H) return true;
       const c = Math.floor(px / TILE);
       const r = Math.floor(py / TILE);
       const idx = r * GRID + c;
@@ -623,10 +625,11 @@ export class Game {
     const y0 = b.y + BULLET / 2;
     const seen = new Set();
     const cells = [];
-    for (let step = 0; step <= GRID * TILE * 2; step += 3) {
+    const maxDist = Math.max(FIELD_W, FIELD_H) * 2;
+    for (let step = 0; step <= maxDist; step += 3) {
       const px = x0 + dx * step;
       const py = y0 + dy * step;
-      if (px < 0 || py < 0 || px >= FIELD || py >= FIELD) return null;
+      if (px < 0 || py < 0 || px >= FIELD_W || py >= FIELD_H) return null;
       const c = Math.floor(px / TILE);
       const r = Math.floor(py / TILE);
       const idx = r * GRID + c;
@@ -808,7 +811,7 @@ export class Game {
     const r0 = Math.floor(y / TILE), r1 = Math.floor((y + size - 0.001) / TILE);
     for (let r = r0; r <= r1; r++) {
       for (let c = c0; c <= c1; c++) {
-        if (r < 0 || c < 0 || r >= GRID || c >= GRID) return true;
+        if (r < 0 || c < 0 || r >= ROWS || c >= GRID) return true;
         if (solid.has(this.grid[r][c])) return true;
       }
     }
@@ -816,7 +819,7 @@ export class Game {
   }
 
   blockedTank(self, x, y) {
-    if (x < 0 || y < 0 || x + TANK > FIELD || y + TANK > FIELD) return true;
+    if (x < 0 || y < 0 || x + TANK > FIELD_W || y + TANK > FIELD_H) return true;
     if (this.tileBlocked(x, y, TANK, SOLID_TANK)) return true;
     for (const o of this.allTanks()) {
       if (o !== self && o.alive && hits(x, y, TANK, o.x, o.y, TANK)) return true;
@@ -855,7 +858,7 @@ export class Game {
   isIce(t) {
     const c = Math.floor((t.x + TANK / 2) / TILE);
     const r = Math.floor((t.y + TANK / 2) / TILE);
-    return r >= 0 && c >= 0 && r < GRID && c < GRID && this.grid[r][c] === "I";
+    return r >= 0 && c >= 0 && r < ROWS && c < GRID && this.grid[r][c] === "I";
   }
 
   driveTank(t, desiredDir, dt) {
@@ -941,7 +944,7 @@ export class Game {
       const [dx, dy] = DIRS[b.dir];
       b.x += dx * b.speed * dt;
       b.y += dy * b.speed * dt;
-      if (b.x < 0 || b.y < 0 || b.x + BULLET > FIELD || b.y + BULLET > FIELD) {
+      if (b.x < 0 || b.y < 0 || b.x + BULLET > FIELD_W || b.y + BULLET > FIELD_H) {
         b.dead = true;
         continue;
       }
@@ -1093,7 +1096,7 @@ export class Game {
 
   spawnPowerup() {
     for (let i = 0; i < 200; i++) {
-      const r = Math.floor(this.rng() * GRID), c = Math.floor(this.rng() * GRID);
+      const r = Math.floor(this.rng() * ROWS), c = Math.floor(this.rng() * GRID);
       if (this.grid[r][c] !== "." && this.grid[r][c] !== "I") continue;
       const x = c * TILE, y = r * TILE;
       if (this.allTanks().some((t) => hits(x, y, TILE, t.x, t.y, TANK))) continue;
@@ -1138,7 +1141,7 @@ export class Game {
 
   // FROST: every water tile on the stage becomes walkable, slippery ice.
   freezeWater() {
-    for (let r = 0; r < GRID; r++) {
+    for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < GRID; c++) {
         if (this.grid[r][c] === "W") this.grid[r][c] = "I";
       }
@@ -1149,7 +1152,7 @@ export class Game {
   // (player, AI ally or enemy) falls in and is destroyed.
   meltIce() {
     const melted = new Set();
-    for (let r = 0; r < GRID; r++) {
+    for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < GRID; c++) {
         if (this.grid[r][c] === "I") {
           this.grid[r][c] = "W";
@@ -1161,7 +1164,7 @@ export class Game {
     const onMeltedIce = (t) => {
       const c = Math.floor((t.x + TANK / 2) / TILE);
       const r = Math.floor((t.y + TANK / 2) / TILE);
-      return c >= 0 && r >= 0 && c < GRID && r < GRID && melted.has(r * GRID + c);
+      return c >= 0 && r >= 0 && c < GRID && r < ROWS && melted.has(r * GRID + c);
     };
     for (const e of this.enemies.slice()) {
       if (e.alive && onMeltedIce(e)) this.killEnemy(e);

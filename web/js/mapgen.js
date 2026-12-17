@@ -1,9 +1,9 @@
 // Survival map validation and an offline procedural fallback. The same rules are enforced
 // by the PHP API/LLM validator (api/src/Maps.php) and by scripts/check-levels.mjs.
-import { GRID, ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN } from "./levels.js";
+import { GRID, ROWS, ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN } from "./levels.js";
 
-export const BASE_ROW_11 = "....BBBBB....";
-export const BASE_ROW_12 = "....BBEBB....";
+export const BASE_ROW_15 = "....BBBBB....";
+export const BASE_ROW_16 = "....BBEBB....";
 const ALLOWED = new Set(".BSWTIE".split(""));
 const HARD = new Set(["S", "W", "E"]);
 
@@ -27,7 +27,7 @@ function flood(rows, startRow, startCol, blocked) {
     const [r, c] = stack.pop();
     for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nr = r + dr, nc = c + dc;
-      if (nr < 0 || nc < 0 || nr >= GRID || nc >= GRID) continue;
+      if (nr < 0 || nc < 0 || nr >= ROWS || nc >= GRID) continue;
       const idx = nr * GRID + nc;
       if (seen.has(idx)) continue;
       if (blocked.has(rows[nr][nc])) continue;
@@ -40,8 +40,8 @@ function flood(rows, startRow, startCol, blocked) {
 
 export function validateSurvivalRows(input) {
   const errors = [];
-  if (!Array.isArray(input) || input.length !== GRID) {
-    return { valid: false, errors: ["map must have 13 rows"], stats: {} };
+  if (!Array.isArray(input) || input.length !== ROWS) {
+    return { valid: false, errors: [`map must have ${ROWS} rows`], stats: {} };
   }
   const rows = input.map((r) => (typeof r === "string" ? r : ""));
   rows.forEach((row, r) => {
@@ -49,11 +49,11 @@ export function validateSurvivalRows(input) {
     for (const ch of row) if (!ALLOWED.has(ch)) errors.push(`row ${r} has invalid tile '${ch}'`);
   });
   if (errors.length) return { valid: false, errors: errors.slice(0, 10), stats: {} };
-  if (rows[11] !== BASE_ROW_11) errors.push("row 11 must be " + BASE_ROW_11);
-  if (rows[12] !== BASE_ROW_12) errors.push("row 12 must be " + BASE_ROW_12);
+  if (rows[ROWS - 2] !== BASE_ROW_15) errors.push(`row ${ROWS - 2} must be ` + BASE_ROW_15);
+  if (rows[ROWS - 1] !== BASE_ROW_16) errors.push(`row ${ROWS - 1} must be ` + BASE_ROW_16);
   const stats = { bricks: 0, steel: 0, water: 0, ice: 0, bush: 0, empty: 0 };
   let eagles = 0;
-  for (let r = 0; r < GRID; r++) {
+  for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < GRID; c++) {
       const ch = rows[r][c];
       if (ch === "B") stats.bricks++;
@@ -64,7 +64,7 @@ export function validateSurvivalRows(input) {
       else if (ch === ".") stats.empty++;
       else if (ch === "E") {
         eagles++;
-        if (r !== 12 || c !== 6) errors.push(`eagle may only be at row 12 col 6`);
+        if (r !== ROWS - 1 || c !== 6) errors.push(`eagle may only be at row ${ROWS - 1} col 6`);
       }
     }
   }
@@ -79,7 +79,7 @@ export function validateSurvivalRows(input) {
   if (stats.bush > 14) errors.push(`bush count ${stats.bush} outside 0-14`);
 
   let nonHard = 0;
-  for (let r = 0; r < GRID; r++) for (let c = 0; c < GRID; c++) if (!HARD.has(rows[r][c])) nonHard++;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < GRID; c++) if (!HARD.has(rows[r][c])) nonHard++;
   for (const s of [...ENEMY_SPAWNS, PLAYER_SPAWN]) {
     if (HARD.has(rows[s.row][s.col])) continue;
     const reached = flood(rows, s.row, s.col, HARD);
@@ -107,19 +107,20 @@ export function generateFallbackMap(rng = Math.random, theme = null) {
   else if (/(brick|labyrinth|maze|ruin)/.test(t)) { weights.B = 35; weights.S = 3; }
 
   const protectedCells = new Set();
+  const freeRowLimit = ROWS - 2;
   for (const s of ENEMY_SPAWNS) {
     protectedCells.add(s.row * GRID + s.col);
     for (const [dr, dc] of [[0, 1], [0, -1], [1, 0]]) {
       const nr = s.row + dr, nc = s.col + dc;
-      if (nr >= 0 && nr < 11 && nc >= 0 && nc < GRID) protectedCells.add(nr * GRID + nc);
+      if (nr >= 0 && nr < freeRowLimit && nc >= 0 && nc < GRID) protectedCells.add(nr * GRID + nc);
     }
   }
-  for (const [r, c] of [[11, 3], [11, 9], [12, 3], [12, 9]]) protectedCells.add(r * GRID + c);
+  for (const [r, c] of [[ROWS - 2, 3], [ROWS - 2, 9], [ROWS - 1, 3], [ROWS - 1, 9]]) protectedCells.add(r * GRID + c);
 
   for (let attempt = 0; attempt < 300; attempt++) {
-    const grid = Array.from({ length: GRID }, () => Array(GRID).fill("."));
-    grid[11] = BASE_ROW_11.split("");
-    grid[12] = BASE_ROW_12.split("");
+    const grid = Array.from({ length: ROWS }, () => Array(GRID).fill("."));
+    grid[ROWS - 2] = BASE_ROW_15.split("");
+    grid[ROWS - 1] = BASE_ROW_16.split("");
     const scale = 0.8 + rng() * 0.4;
     const targets = {
       B: Math.max(18, Math.min(58, Math.round((28 + rng() * 22) * (weights.B / 26)))),
@@ -129,7 +130,7 @@ export function generateFallbackMap(rng = Math.random, theme = null) {
       T: Math.max(0, Math.min(14, Math.round(weights.T * rng() * 1.3))),
     };
     const free = [];
-    for (let r = 0; r < 11; r++) for (let c = 0; c < GRID; c++) if (!protectedCells.has(r * GRID + c)) free.push([r, c]);
+    for (let r = 0; r < freeRowLimit; r++) for (let c = 0; c < GRID; c++) if (!protectedCells.has(r * GRID + c)) free.push([r, c]);
     for (let i = free.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
       [free[i], free[j]] = [free[j], free[i]];
@@ -148,7 +149,7 @@ export function generateFallbackMap(rng = Math.random, theme = null) {
             grid[r][c] = "B"; placed++; placedB++;
             for (const [dr, dc] of [[0, 1], [1, 0]]) {
               const nr = r + dr, nc = c + dc;
-              if (nr < 11 && nc < GRID && grid[nr][nc] === "." && !protectedCells.has(nr * GRID + nc) && placed < need && placedB < targets.B && rng() < 0.45) {
+              if (nr < freeRowLimit && nc < GRID && grid[nr][nc] === "." && !protectedCells.has(nr * GRID + nc) && placed < need && placedB < targets.B && rng() < 0.45) {
                 grid[nr][nc] = "B"; placed++; placedB++;
               }
             }
@@ -173,7 +174,11 @@ export function generateFallbackMap(rng = Math.random, theme = null) {
     "..S.......S..",
     ".............",
     "....B...B....",
-    BASE_ROW_11,
-    BASE_ROW_12,
+    ".............",
+    "..T.......T..",
+    ".............",
+    "...S.....S...",
+    BASE_ROW_15,
+    BASE_ROW_16,
   ];
 }
