@@ -67,8 +67,8 @@ Steps performed:
    executes their statements and returns the table list.
 6. Verifies `GET <PUBLIC_URL>/api/health` (`ok`, `db`) and compares SHA-256 of every public file
    (all web files except dotfiles such as `.htaccess`) with the local copy.
-7. Runs `scripts/api-smoke.ps1 -Base <PUBLIC_URL>/api/` (19 checks: auth, tokens, score
-   validation, leaderboard, logout), then calls the temporary installer with `action=cleanup`
+7. Runs `scripts/api-smoke.ps1 -Base <PUBLIC_URL>/api/` (22 checks: auth, tokens, score
+   validation, leaderboard, login search, logout), then calls the temporary installer with `action=cleanup`
    which deletes `bc_users` rows with `username LIKE 'smoke\_%'` (cascades to their tokens/scores).
 8. Removes the temporary installer over FTP in `finally` (also on failure).
 9. Optional hooks: `-UpdateApiBaseUrl` PUTs the GitHub variable `API_BASE_URL`; `-ReleaseTag`

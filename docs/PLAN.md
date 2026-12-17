@@ -522,3 +522,33 @@ Validation
     `node scripts/check-levels.mjs` and JS syntax checks pass. Help screenshot and red-shell
     render reviewed in headless Chrome; deployed to live host, verified by SHA-256 and release
     `v0.11.0` APK.
+- M31: done. Scores moved into the menu with login search; unlogged game-end submit prompt:
+  * Main menu is now CAMPAIGN / SURVIVAL / SCORES / HELP / OPTIONS (5 lines, `MAIN_Y=94`,
+    `MAIN_STEP=20`); the `Top scores` list under the menu was removed. SCORES opens a canvas
+    page showing `#rank`, login, score and `S<stage>`/`SV<stage>` (top 10); loading/empty/error
+    and filtered states are drawn on the canvas. The HTML `#scores-panel` (search-by-login form
+    with Search/Clear + screen-reader status) appears below the canvas only on the SCORES screen
+    and is hidden in game/other menu pages; `scores.js` loads `GET /api/scores?limit=10` and
+    `GET /api/scores?limit=10&username=<login>` (race-safe request sequence), and the menu's
+    `setScores` drives the page. Canvas fit/ResizeObserver updated for the score panel.
+  * API `GET /scores` now returns a global `rank` and supports optional `username` substring
+    search (case-insensitive `LOCATE`, max 20 chars; rank assigned before filtering); response
+    echoes `username` or null. Docs API/README/HOSTING and smoke test updated; smoke test grew
+    from 19 to 22 checks (numeric rank, substring search, empty search).
+  * Game end (state `gameover` or `victory`): signed-in players still auto-submit once per run;
+    unlogged players get a modal prompt (`#end-modal`) with score/kills/stage summary and
+    username/password fields plus **SIGN IN & SUBMIT**, **REGISTER & SUBMIT**, **NO THANKS**.
+    Login/register errors stay in the modal; success saves the session, submits the current
+    run once, shows `SCORE SUBMITTED` with the saved rank, and **CONTINUE** closes it. Skip/Escape
+    suppresses the prompt for that run and marks it declined so a later sign-in does not submit
+    the old run. `checkRun` prompts once per `game.runId`; main blocks game keys/canvas input
+    while the prompt is open.
+  * Validation: PHP lint + JS syntax checks pass; headless Chrome mock-API UI tests pass on
+    desktop 1280x900 and mobile 390x844 (coarse): menu and SCORES page fit viewport, top scores,
+    search "ali" -> 1 result, unknown -> no results, Clear -> 7 scores, Esc/Back restores fit;
+    unlogged game over modal appears once per run, wrong password error stays in modal, Skip
+    does not reopen, Register creates session and posts the run (`newbie*`, score 1234, stage 2,
+    kills 9), success shows rank, Continue and menu session state update; mobile modal fits
+    and login+submit posts tester score 700; zero runtime/console errors. Screenshots reviewed
+    (menu, scores, search, modal, success). Deployed live, search smoke-tested on host, APK
+    `v0.12.0` verified.

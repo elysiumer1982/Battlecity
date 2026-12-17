@@ -27,8 +27,8 @@ Tokens are random 32 bytes, stored as SHA-256 hashes in `bc_tokens`, and expire 
 | POST | `/logout` | yes | - | `200 {"ok":true}` |
 | GET | `/me` | yes | - | `200 {"user":{"id":1,"username":"..."}}` |
 | POST | `/scores` | yes | `{"score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign"}` | `201 {"id":1,"rank":1,"username":"..."}` |
-| GET | `/scores` | no | `?limit=10` (1-50) | `200 {"scores":[{"username":"...","score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign","created_at":"..."}]}` |
-| POST | `/maps/survival` | no | `{"theme":"...","difficulty":1}` (both optional) | `200 {"ok":true,"rows":["...13 rows..."],"meta":{"source":"ai|fallback","provider":"gemini","model":"...","theme":"...","seed":123,"attempts":1,"stats":{...}}}` |
+| GET | `/scores` | no | `?limit=10` (1-50), optional `&username=<login>` | `200 {"scores":[{"username":"...","score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign","created_at":"...","rank":1}],"username":null}` |
+| POST | `/maps/survival` | no | `{"theme":"...","difficulty":1}` (both optional) | `200 {"ok":true,"rows":["...17 rows..."],"meta":{"source":"ai|fallback","provider":"gemini","model":"...","theme":"...","seed":123,"attempts":1,"stats":{...}}}` |
 
 ## Validation
 
@@ -51,9 +51,13 @@ Score:
 Leaderboard:
 
 - one row per player: the best run, earliest run wins a tie
-- sorted by score descending
+- sorted by score descending (ties by earliest run)
 - `limit` is clamped to 1-50
-- rows include `mode` so the UI can show `S<stage>` for campaign and `SV<stage>` for survival
+- rows include `rank` (1-based global rank) and `mode` so the UI can show `S<stage>` for campaign
+  and `SV<stage>` for survival
+- optional `username` query trims to 20 chars and filters rows by case-insensitive login
+  substring; `rank` is still the player's rank on the full board and the response echoes the
+  filter as `username` (`null` when unfiltered). Unknown logins return `{"scores":[],"username":"..."}`.
 
 ## Survival maps and MCP
 
