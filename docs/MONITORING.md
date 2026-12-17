@@ -153,6 +153,9 @@ cron and live URLs. Generated from the live `/api/monitoring` and `/api/metrics`
 `battlecity_host_memory_available_bytes`, `battlecity_host_memory_used_percent`,
 `battlecity_host_disk_total_bytes`, `battlecity_host_disk_used_bytes`,
 `battlecity_host_disk_free_bytes`, `battlecity_host_disk_used_percent`.
+Grafana AI-model panels group and label series by `provider` plus the exact `model` name (for
+example `opencode-go / glm-5.3-flash`, `opencode-deepseek / deepseek-v4.1-flash`,
+`opencode-mimo / mimo-v2.6-flash`), not just the provider label.
 `battlecity_host_cpu_usage_percent` is the `/proc/stat` delta between scrapes (load-average per
 core fallback on the first/stale sample); RAM comes from `/proc/meminfo` (`MemTotal -
 MemAvailable`); disk is the document-root filesystem. The dashboard JSON

@@ -642,3 +642,10 @@ Validation
     (direct, still 400 location on this host)` before the five empty-key slots; duplicate
     provider was detected and corrected immediately, final config hash verified. AI agent key
     is used for all three OpenCode Go providers. Docs/MAPS updated with the live table.
+- M38: done (Grafana dashboard/docs only). AI-model monitoring panels now show exact model names:
+  * Panel #19 retitled "AI Model Requests by Provider / Model", expression
+    `sum by (provider, model, status) (battlecity_model_requests_total)` with legend
+    `{{provider}} / {{model}} · {{status}}`; panel #20 retitled "AI Model Avg Latency by
+    Provider / Model (ms)" grouped by `(provider, model)` with legend `{{provider}} / {{model}}`.
+  * Monitoring API `by_model` already returns provider + exact model; Prometheus metric already
+    carries `model` label. Docs grafana README/MONITORING updated. Dashboard JSON revalidated.

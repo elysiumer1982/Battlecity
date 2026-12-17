@@ -33,9 +33,11 @@ filter on a hardcoded `job` label (Metrics Endpoint labels series with
 - **Map Attempts & Errors** from `battlecity_map_attempts_total` / `battlecity_map_errors_total`.
 - **Score Submissions (last 24h)** time series.
 - **Time Since Last Score** and **Time Since Last Registration** stat tiles.
-- **AI Model Requests by Provider** (`battlecity_model_requests_total{provider,status}`) and
-  **AI Model Avg Latency (ms)** (`battlecity_model_duration_ms_total` /
-  `battlecity_model_requests_total`).
+- **AI Model Requests by Provider / Model** (`battlecity_model_requests_total{provider,model,status}`)
+  and **AI Model Avg Latency by Provider / Model (ms)** (`battlecity_model_duration_ms_total` /
+  `battlecity_model_requests_total`), both grouped and labelled with the exact model name (for
+  example `opencode-go / glm-5.3-flash`, `opencode-deepseek / deepseek-v4.1-flash`,
+  `opencode-mimo / mimo-v2.6-flash`).
 - **AI Model Cost (USD)** (`battlecity_model_cost_usd_total`) and **AI Model Tokens**
   (`battlecity_model_prompt_tokens_total` + `battlecity_model_completion_tokens_total`).
 - **MCP Tool Calls Total** / **MCP Tool Errors Total** (`battlecity_mcp_tool_calls_total`).

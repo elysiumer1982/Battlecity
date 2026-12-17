@@ -1465,7 +1465,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "AI model requests (cumulative) grouped by provider and status (ok/error) from bc_model_requests.",
+      "description": "battlecity_model_requests_total grouped by provider, exact model and status (for example opencode-go / glm-5.3-flash).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1518,14 +1518,14 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "sum by (provider, status) (battlecity_model_requests_total)",
+          "expr": "sum by (provider, model, status) (battlecity_model_requests_total)",
           "instant": true,
-          "legendFormat": "{{provider}} · {{status}}",
+          "legendFormat": "{{provider}} / {{model}} · {{status}}",
           "range": false,
           "refId": "A"
         }
       ],
-      "title": "AI Model Requests by Provider",
+      "title": "AI Model Requests by Provider / Model",
       "type": "bargauge"
     },
     {
@@ -1533,7 +1533,7 @@
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
       },
-      "description": "Average AI model request duration in milliseconds by provider (cumulative duration_total / requests_total).",
+      "description": "Average request duration per provider and exact model.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1614,13 +1614,13 @@
             "uid": "${DS_PROMETHEUS}"
           },
           "editorMode": "code",
-          "expr": "sum by (provider) (battlecity_model_duration_ms_total) / clamp_min(sum by (provider) (battlecity_model_requests_total), 1e-9)",
-          "legendFormat": "{{provider}}",
+          "expr": "sum by (provider, model) (battlecity_model_duration_ms_total) / clamp_min(sum by (provider, model) (battlecity_model_requests_total), 1e-9)",
+          "legendFormat": "{{provider}} / {{model}}",
           "range": true,
           "refId": "A"
         }
       ],
-      "title": "AI Model Avg Latency (ms)",
+      "title": "AI Model Avg Latency by Provider / Model (ms)",
       "type": "timeseries"
     },
     {
