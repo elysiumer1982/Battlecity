@@ -10,7 +10,7 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.10.0`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.10.0.apk>
+- Direct APK (`v0.11.0`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.11.0.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). From `v0.5.0` on the APK is
 signed with a stable release key, so newer versions install straight over older ones. Builds up to
@@ -80,16 +80,26 @@ slim tracks and a long thin barrel, and Armor has heavy tracks and a wide blocky
 right HUD shows the 20-enemy roster as type-specific tank icons (Basic, Fast and Armor grouped),
 so you can see each remaining enemy's type.
 
-Gameplay rules: brick walls break, steel needs the Star upgrade, water stops tanks, bushes hide
-tanks. On **ice** every tank — the player, the AI ally and the enemies — keeps gliding in its
-travel direction for a moment after the input stops or turns away, so stopping and turning take a
-beat longer on ice tiles. Power-ups: Star upgrades the cannon, Helmet gives a 10 s shield, Clock
-freezes enemies for 6 s, Grenade destroys every enemy, Shovel turns the base ring to steel for
-15 s, **Life** adds one life to the tank that picks it up (player or AI ally), **Frost** freezes
-all water tiles into walkable ice and **Melt** turns all ice tiles into water — any tank standing
-on melted ice (player, AI ally or enemy) falls in and is destroyed. Shells from opposing sides
-cancel each other out when they meet in flight (player/ally shells vs enemy shells); same-side
-shells pass through each other.
+Gameplay rules: brick walls break, concrete/steel blocks tanks and ordinary shells and is only
+destroyed by a level-4 red Star shell, water stops tanks, bushes hide tanks. On **ice** every tank
+— the player, the AI ally and the enemies — keeps gliding in its travel direction for a moment
+after the input stops or turns away, so stopping and turning take a beat longer on ice tiles.
+Power-ups: **Star** (firepower) has four cumulative levels and is weighted to drop more often
+than any other bonus (4:1 against each of the others):
+- **Level 1**: faster shells.
+- **Level 2**: two shells in flight at once (still faster).
+- **Level 3**: a single red piercing shell that destroys bushes and bricks it crosses, kills any
+  enemy (Armor included) in one hit, passes through enemies and opposing shells, and is stopped
+  only by concrete/steel (or the eagle).
+- **Level 4**: the same single red shell, which also passes through and destroys concrete/steel.
+
+Other power-ups: Helmet gives a 10 s shield, Clock freezes enemies for 6 s, Grenade destroys every
+enemy, Shovel turns the base ring to steel for 15 s, **Life** adds one life to the tank that picks it up
+(player or AI ally), **Frost** freezes all water tiles into walkable ice and **Melt** turns all
+ice tiles into water — any tank standing on melted ice (player, AI ally or enemy) falls in and is
+destroyed. Ordinary shells from opposing sides cancel each other out when they meet in flight
+(player/ally shells vs enemy shells); same-side shells pass through each other, and a red shell
+destroys opposing shells it meets without slowing down.
 
 Menu: `Up/Down` select, `Enter/Space` confirm, tap or click an item; in Help `Left/Right` flips
 pages, `Enter/Esc` or the on-screen **BACK** row (same yellow label + tank cursor as Options)
@@ -163,7 +173,7 @@ transaction and deletes both temporary scripts afterwards. Re-running is safe.
 Optional post-install hooks (need `GITHUB_TOKEN` in `deploy.env`):
 - `-UpdateApiBaseUrl` sets the repository variable `API_BASE_URL` to the new
   `<PUBLIC_URL>/api/`;
-- `-ReleaseTag v0.10.0` also creates that git tag on the current `main` commit, so GitHub Actions
+- `-ReleaseTag v0.11.0` also creates that git tag on the current `main` commit, so GitHub Actions
   publishes a release-signed APK that points at the new API (push `main` first).
 
 The full pipeline description, verification checklist and the maintenance rule for future

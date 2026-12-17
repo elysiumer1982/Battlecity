@@ -503,3 +503,22 @@ Validation
     joystick drag moves the player from y=256 to y=211 (x unchanged), knob transform clamps to
     `translate(0px, -40px)`, resets on release, and a simultaneous second touch fires a bullet;
     desktop/mobile screenshots reviewed. Docs updated (README, MAPS, API, PLAN).
+- M30: done. Firepower (Star) reworked into four cumulative levels and weighted drops:
+  * Star 1: player/ally shells speed up from 120 to 180 px/s; Star 2: up to two shells in
+    flight while keeping the faster speed; Star 3: a single (max 1 active) red shell that
+    destroys bushes `T` and bricks `B` it crosses, kills any enemy including 4-HP Armor in one
+    hit, keeps flying through enemies and opposing shells (destroying the enemy shell), and is
+    stopped only by concrete/steel `S` or the eagle; Star 4: same single red shell also passes
+    through and destroys concrete/steel `S` tiles. `star` cap raised from 3 to 4; red shells are
+    rendered red with a light core; Help text updated.
+  * Bonus weighting: `POWER_WEIGHTS` gives Star weight 4 and every other bonus weight 1
+    (`pickPowerupType()`, 36.4% Star vs 9.1% each other bonus) so firepower drops more often
+    than any other bonus. `spawnPowerup()` uses the weighted pick.
+  * Validation: Node mechanic tests pass for all star levels (speeds 120/180, max active
+    1/1/2/1/1, red/breakSteel flags, star cap 4), Star 3 clearing bush/brick + one-shotting two
+    4-HP Armor enemies + stopping at intact steel, Star 3 destroying enemy shells, Star 4
+    destroying two steel tiles and killing an enemy beyond them, eagle safety, normal shell
+    stop at steel, and a 1,100-sample weighted sweep (`star 400`, seven others `100` each).
+    `node scripts/check-levels.mjs` and JS syntax checks pass. Help screenshot and red-shell
+    render reviewed in headless Chrome; deployed to live host, verified by SHA-256 and release
+    `v0.11.0` APK.

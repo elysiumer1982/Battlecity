@@ -146,7 +146,7 @@ function cached(key, make) {
   return cache.get(key);
 }
 
-// type: player | basic | fast | armor; hp: remaining hits (armor only); star: player upgrade 0-3
+// type: player | basic | fast | armor; hp: remaining hits (armor only); star: player upgrade 0-4
 export function tankSprite(type, dir, frame = 0, star = 0, hp = 1) {
   const key = `tank|${type}|${dir}|${frame}|${star}|${hp}`;
   return cached(key, () => {
