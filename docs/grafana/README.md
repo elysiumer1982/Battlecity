@@ -42,11 +42,18 @@ filter on a hardcoded `job` label (Metrics Endpoint labels series with
 - **MCP Tool Calls by Tool** (`sum by (tool, status) (battlecity_mcp_tool_calls_total)`) and
   **MCP Tool Avg Latency (ms)** (`battlecity_mcp_tool_duration_ms_total` /
   `battlecity_mcp_tool_calls_total`).
+- **Host CPU Usage** (`battlecity_host_cpu_usage_percent`), **Host RAM Usage**
+  (`battlecity_host_memory_used_percent`) and **Host Disk Usage**
+  (`battlecity_host_disk_used_percent`) gauges with 70%/90% warning/critical thresholds, plus a
+  **Host CPU / RAM / Disk Usage (%)** time series. Related gauges: `battlecity_host_cpu_cores`,
+  `battlecity_host_load1/5/15`, `battlecity_host_memory_total/used/available_bytes`,
+  `battlecity_host_disk_total/used/free_bytes`.
 
 The `battlecity_map_*` series appear once at least one survival map has been generated after
 migration `003_metrics.sql`; the AI model (`battlecity_model_*`) and MCP tool
 (`battlecity_mcp_tool_*`) series appear after migration `004_model_monitoring.sql` and the first
-recorded request/tool call. The dashboard contains 26 panels (18 base + 8 AI model/MCP panels).
+recorded request/tool call. Host gauges are always present on the Linux host. The dashboard
+contains 30 panels (18 base + 8 AI model/MCP + 4 host CPU/RAM/disk panels).
 
 ## Suggested alert rules (Grafana Cloud Alerting)
 
@@ -63,6 +70,10 @@ Create these in **Alerting -> Alert rules -> New alert rule** using the same `-p
 - **BattleCity high map latency** — query
   `sum(rate(battlecity_map_latency_ms_total[5m])) / clamp_min(sum(rate(battlecity_map_runs_total[5m])), 1e-9) > 15000`
   (average over 15 s); evaluate every 1m, pending `5m`.
+- **BattleCity host CPU / RAM / disk high** — query `battlecity_host_cpu_usage_percent > 90`,
+  `battlecity_host_memory_used_percent > 90` or `battlecity_host_disk_used_percent > 90`;
+  evaluate every 1m, pending `5m`. The shared host is multi-tenant, so tune thresholds to the
+  host baseline (CPU usage is a host-wide percentage).
 
 Configure a contact point (email/Telegram/webhook) in **Alerting -> Contact points** and attach an
 appropriate notification policy.
@@ -72,4 +83,5 @@ appropriate notification policy.
 - Metrics exporter and token setup: `docs/HOSTING.md` ("Grafana Cloud monitoring").
 - Exporter code: `api/index.php` (`handle_metrics`), `api/src/Db.php` (`record_map_run`),
   `api/src/Maps.php` (`generate_survival_map`), `api/src/Monitor.php` (per-request monitoring),
-  migrations `db/migrations/003_metrics.sql` and `004_model_monitoring.sql`.
+  `api/src/Host.php` (host CPU/RAM/disk gauges), migrations `db/migrations/003_metrics.sql` and
+  `004_model_monitoring.sql`.

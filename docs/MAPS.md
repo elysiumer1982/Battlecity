@@ -46,16 +46,25 @@ a key are ever called. Current usable order on the live host (`api/config.php`, 
 | Order | Name | Model | Notes |
 | --- | --- | --- | --- |
 | 1 | `gemini-proxy` | `gemini-3.5-flash-lite` | Cloudflare Worker → Gemini; primary (24 AI maps, 0 transport errors) |
-| 2 | `opencode-go` | `glm-5.3-flash` | OpenCode Go (`thinking: disabled`), real non-Gemini failover; restored after the Worker deploy dropped it. Host probe: valid 17x13 map on attempt 1 in 4.5 s, recorded in monitoring as `opencode-go:glm-5.3-flash` |
-| 3 | `gemini` | `gemini-3.5-flash-lite` | Direct Google API; still returns HTTP 400 "User location is not supported" from this host, kept for a future host move |
-| 4-8 | `openrouter-glm`, `groq`, `cerebras`, `mistral`, `sambanova` | - | keys are empty on the live host, so skipped before any HTTP call |
+| 2 | `opencode-go` | `glm-5.3-flash` | OpenCode Go (`thinking: disabled`); restored after the Worker deploy dropped it. Host probe: valid 17x13 map on attempt 1 in 4.5 s, recorded in monitoring as `opencode-go:glm-5.3-flash` |
+| 3 | `opencode-deepseek` | `deepseek-v4.1-flash` | OpenCode Go failover model using the same AI-agent key; probe: HTTP 200, valid 17x13 map on attempt 1 |
+| 4 | `opencode-mimo` | `mimo-v2.6-flash` | OpenCode Go failover model using the same AI-agent key; probe: HTTP 200, valid 17x13 map on attempt 1 |
+| 5 | `gemini` | `gemini-3.5-flash-lite` | Direct Google API; still returns HTTP 400 "User location is not supported" from this host, kept for a future host move |
+| 6-10 | `openrouter-glm`, `groq`, `cerebras`, `mistral`, `sambanova` | - | keys are empty on the live host, so skipped before any HTTP call |
 
-Why `Fallback Map Runs` appeared while only Gemini was called: before this restore the only
-usable providers were `gemini-proxy` and direct `gemini`. When Gemini proxy returned an invalid
-map twice (HTTP 200, so monitoring showed `status=ok`), the loop moved to direct Gemini, which
-failed with HTTP 400; all remaining providers had empty keys and were skipped, so the local
-fallback ran. With `opencode-go` restored as provider #2, the same Gemini validation failure
-now fails over to GLM-5.3-flash before falling back locally.
+The three `opencode-*` providers all use the OpenCode Go subscription key that the AI agent app
+uses (`key` in `D:\work\AILearning\TestProject\config.local.php`, kept only in `.local` host
+config backups, never in git), URL `https://opencode.ai/inference/go/openai/v1/chat/completions`,
+`attempts=2`, `timeout=60`, `max_tokens=1400`, `temperature=0.9`, `thinking: disabled`. The
+pre-change live config backups are `.local/host-config-backup-20261218-023419.php` and the
+earlier `...-021457.php`.
+
+Why `Fallback Map Runs` appeared while only Gemini was called: before the OpenCode providers
+were restored, the only usable providers were `gemini-proxy` and direct `gemini`. When Gemini
+proxy returned an invalid map twice (HTTP 200, so monitoring showed `status=ok`), the loop moved
+to direct Gemini, which failed with HTTP 400; all remaining providers had empty keys and were
+skipped, so the local fallback ran. The live chain now fails over through GLM-5.3-flash,
+DeepSeek V4.1 Flash and MiMo V2.6 Flash before the local fallback.
 
 ### Cloudflare Worker proxy for Gemini
 
@@ -82,8 +91,9 @@ See `cloudflare-worker/README.md` for the token setup and flags (`-DryRun`, `-Up
 (provider `gemini-proxy` is first in the host config; the proxy token and URL are kept in
 `.local/worker-token.txt` and `.local/worker-url.txt`). Live host checks: valid AI maps come back
 with `provider=gemini-proxy model=gemini-3.5-flash-lite attempts=1` in ~2-5 s; occasional invalid
-Gemini output (after 2 repair/retry attempts) now fails over to `opencode-go`/GLM-5.3-flash, and
-only falls back to the procedural generator if every usable provider fails (never an error).
+Gemini output (after 2 repair/retry attempts) now fails over to the OpenCode Go models
+(`glm-5.3-flash`, `deepseek-v4.1-flash`, `mimo-v2.6-flash`), and only falls back to the procedural
+generator if every usable provider fails (never an error).
 
 The legacy single-provider shape (`map_ai.url` / `key` / `model`) is still accepted and treated as
 one `custom` provider, so existing configs keep working. Model names on free tiers change from

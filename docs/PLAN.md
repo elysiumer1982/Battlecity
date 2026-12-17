@@ -610,3 +610,35 @@ Validation
     `opencode-go` returned a valid 17x13 map on attempt 1 (HTTP 200, 4.5 s) and monitoring now
     lists `opencode-go / glm-5.3-flash` (1 ok request, 1108 tokens); email relay config intact,
     API health ok. Docs updated with the live provider table and fallback explanation.
+- M36: done (API-only, no APK rebuild). Host CPU, RAM and disk added to monitoring:
+  * New `api/src/Host.php` collects host gauges defensively: CPU cores from `/proc/cpuinfo`,
+    load averages from `/proc/loadavg` (fallback `sys_getloadavg()`), CPU usage percent from
+    `/proc/stat` deltas between scrapes with a locked temp state file and load-per-core fallback
+    on first/stale sample, RAM from `/proc/meminfo` (`MemTotal`/`MemAvailable`, used/available
+    bytes/percent), disk from `disk_total_space()`/`disk_free_space()` on the document-root
+    filesystem (total/used/free bytes/percent). Local/restricted hosts return partial/null safely.
+  * `GET /api/metrics` exposes host gauges: `battlecity_host_cpu_cores`,
+    `battlecity_host_cpu_usage_percent`, `battlecity_host_load1/5/15`,
+    `battlecity_host_memory_total/used/available_bytes`, `battlecity_host_memory_used_percent`,
+    `battlecity_host_disk_total/used/free_bytes`, `battlecity_host_disk_used_percent`.
+  * `/api/monitoring` `summary` and `status` now include a `host` object with the same fields
+    (so the AI agent's monitoring tool receives host CPU/RAM/disk automatically).
+  * Grafana dashboard `docs/grafana/battlecity-dashboard.json` grows from 26 to 30 panels:
+    Host CPU Usage, Host RAM Usage and Host Disk Usage gauges (0-100%, 70/90 thresholds) plus a
+    Host CPU / RAM / Disk Usage (%) time series at y=56-69.
+  * Validation: PHP lint + local fixture tests (`host_parse_proc_stat` total=1050 idle=890,
+    loadavg parse, meminfo 75% used fixture, cores fixture=3, local disk metrics); live host
+    `/api/metrics` verified to include all host gauges and `/api/monitoring?action=summary|status`
+    to include `host` with plausible CPU/RAM/disk values; docs MONITORING/HOSTING/grafana README
+    and README updated.
+- M37: done (live map_ai config + docs). Expanded OpenCode Go failover using the AI agent key:
+  * Confirmed the top-level `key` in `D:\work\AILearning\TestProject\config.local.php` (51-char
+    OpenCode Go key) matches the restored `opencode-go` key; probed the other two OpenCode Go
+    models from the AI agent engine list: `deepseek-v4.1-flash` and `mimo-v2.6-flash` both
+    answered HTTP 200 with valid 17x13 maps on attempt 1 (thinking disabled, max_tokens 1400).
+  * Backed up live config to `.local/host-config-backup-20261218-023419.php`; uploaded a config
+    with ordered usable providers `gemini-proxy -> opencode-go (glm-5.3-flash) ->
+    opencode-deepseek (deepseek-v4.1-flash) -> opencode-mimo (mimo-v2.6-flash) -> gemini
+    (direct, still 400 location on this host)` before the five empty-key slots; duplicate
+    provider was detected and corrected immediately, final config hash verified. AI agent key
+    is used for all three OpenCode Go providers. Docs/MAPS updated with the live table.

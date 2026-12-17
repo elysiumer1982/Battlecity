@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/src/Db.php';
+require_once __DIR__ . '/src/Host.php';
 require_once __DIR__ . '/src/Monitor.php';
 require_once __DIR__ . '/src/Maps.php';
 
@@ -262,6 +263,50 @@ function handle_metrics(): void
     $metric('battlecity_up', 'Whether the BattleCity API is responding.', 'gauge', [['', 1]]);
     $metric('battlecity_info', 'BattleCity API build information.', 'gauge', [['service="api"', 1]]);
 
+    // Host-level gauges: CPU utilization (from /proc/stat deltas between scrapes, load-average
+    // fallback on the first/stale sample), memory used/available, and document-root disk usage.
+    try {
+        $host = host_metrics();
+    } catch (Throwable $e) {
+        $host = [];
+        error_log('battlecity metrics host: ' . $e->getMessage());
+    }
+    if (isset($host['cpu_cores'])) {
+        $metric('battlecity_host_cpu_cores', 'Host logical CPU cores.', 'gauge', [['', (int)$host['cpu_cores']]]);
+    }
+    if (isset($host['cpu_usage_percent'])) {
+        $metric('battlecity_host_cpu_usage_percent', 'Host CPU utilization percentage.', 'gauge', [['', sprintf('%.2F', $host['cpu_usage_percent'])]]);
+    }
+    foreach (['load1', 'load5', 'load15'] as $loadKey) {
+        if (isset($host[$loadKey])) {
+            $metric('battlecity_host_' . $loadKey, 'Host ' . $loadKey . ' load average.', 'gauge', [['', sprintf('%.2F', $host[$loadKey])]]);
+        }
+    }
+    if (isset($host['memory_total_bytes'])) {
+        $metric('battlecity_host_memory_total_bytes', 'Host total RAM in bytes.', 'gauge', [['', (int)$host['memory_total_bytes']]]);
+    }
+    if (isset($host['memory_used_bytes'])) {
+        $metric('battlecity_host_memory_used_bytes', 'Host used RAM in bytes.', 'gauge', [['', (int)$host['memory_used_bytes']]]);
+    }
+    if (isset($host['memory_available_bytes'])) {
+        $metric('battlecity_host_memory_available_bytes', 'Host available RAM in bytes.', 'gauge', [['', (int)$host['memory_available_bytes']]]);
+    }
+    if (isset($host['memory_used_percent'])) {
+        $metric('battlecity_host_memory_used_percent', 'Host RAM used percentage.', 'gauge', [['', sprintf('%.2F', $host['memory_used_percent'])]]);
+    }
+    if (isset($host['disk_total_bytes'])) {
+        $metric('battlecity_host_disk_total_bytes', 'Host document-root filesystem total size in bytes.', 'gauge', [['', (int)$host['disk_total_bytes']]]);
+    }
+    if (isset($host['disk_used_bytes'])) {
+        $metric('battlecity_host_disk_used_bytes', 'Host document-root filesystem used bytes.', 'gauge', [['', (int)$host['disk_used_bytes']]]);
+    }
+    if (isset($host['disk_free_bytes'])) {
+        $metric('battlecity_host_disk_free_bytes', 'Host document-root filesystem free bytes.', 'gauge', [['', (int)$host['disk_free_bytes']]]);
+    }
+    if (isset($host['disk_used_percent'])) {
+        $metric('battlecity_host_disk_used_percent', 'Host document-root filesystem used percentage.', 'gauge', [['', sprintf('%.2F', $host['disk_used_percent'])]]);
+    }
+
     $pdo = null;
     $dbUp = 0;
     try {
@@ -482,6 +527,7 @@ function handle_monitoring(): void
                 'service' => 'battlecity',
                 'db_up' => true,
                 'checked_at' => gmdate('c'),
+                'host' => $summary['host'] ?? [],
                 'last_24h' => $summary['totals'],
                 'budget' => $summary['budget'],
                 'latest_requests' => array_slice($summary['top_slowest'], 0, 3),

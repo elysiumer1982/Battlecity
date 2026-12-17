@@ -139,14 +139,19 @@ PHP API exposes a small Prometheus-format exporter and Grafana Cloud scrapes it:
   `battlecity_last_score_timestamp_seconds`, `battlecity_last_user_timestamp_seconds`, and
   survival-map counters from `bc_map_runs` (`battlecity_map_runs_total{source,provider}`,
   `battlecity_map_attempts_total`, `battlecity_map_latency_ms_total`,
-  `battlecity_map_errors_total`).
+  `battlecity_map_errors_total`), plus host gauges from `api/src/Host.php`:
+  `battlecity_host_cpu_cores`, `battlecity_host_cpu_usage_percent`, `battlecity_host_load1/5/15`,
+  `battlecity_host_memory_total_bytes`, `battlecity_host_memory_used_bytes`,
+  `battlecity_host_memory_available_bytes`, `battlecity_host_memory_used_percent`,
+  `battlecity_host_disk_total_bytes`, `battlecity_host_disk_used_bytes`,
+  `battlecity_host_disk_free_bytes`, `battlecity_host_disk_used_percent`.
 - `bc_map_runs` is created by migration `003_metrics.sql` (shipped by the normal installer);
   `generate_survival_map()` records one row for HTTP and MCP calls, and telemetry failures are
   swallowed/logged so they can never break map generation. No usernames, password hashes,
   session tokens or provider keys are exposed.
 - Deploying this feature only changes the API (`api/index.php`, `api/src/Db.php`,
-  `api/src/Maps.php`), the migration, and `api/config.php`'s `metrics` block; the web client and
-  APK do not need rebuilding. When updating an existing host, deploy the API files atomically over
+  `api/src/Maps.php`, `api/src/Host.php` for host CPU/RAM/disk gauges), the migration, and
+  `api/config.php`'s `metrics` block; the web client and APK do not need rebuilding. When updating an existing host, deploy the API files atomically over
   FTP, add `metrics.token` to its config, apply pending migrations, then check:
   `GET /api/metrics` -> 401 without token, 200 + `battlecity_db_up 1` with the token. For model
   monitoring (`docs/MONITORING.md`), deploy `api/src/Monitor.php` + updated `api/index.php`,
@@ -156,11 +161,11 @@ PHP API exposes a small Prometheus-format exporter and Grafana Cloud scrapes it:
   `MONITOR_URL`/`MONITOR_TOKEN` secrets and configure `monitoring.email` (Resend/SMTP; host
   `mail()` is blocked).
 - Dashboard: import `docs/grafana/battlecity-dashboard.json` in Grafana (**Dashboards -> New ->
-  Import**) and pick the stack's `grafanacloud-<stack>-prom` datasource. It contains 26 panels
+  Import**) and pick the stack's `grafanacloud-<stack>-prom` datasource. It contains 30 panels
   (uptime/DB, users/sessions, scores/mode/24h/max, migrations, AI map runs/fallback/latency/
   attempts/errors, AI model requests/latency/cost/tokens, MCP tool call totals/errors/by-tool/
-  avg latency, time since last score/registration). Alert rule examples and import notes are
-  in `docs/grafana/README.md`.
+  avg latency, time since last score/registration, host CPU/RAM/disk gauges and host usage time
+  series). Alert rule examples and import notes are in `docs/grafana/README.md`.
 
 ## Maintenance rule (future features)
 
