@@ -10,7 +10,7 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.9.3`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.9.3.apk>
+- Direct APK (`v0.9.4`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.9.4.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). From `v0.5.0` on the APK is
 signed with a stable release key, so newer versions install straight over older ones. Builds up to
@@ -37,9 +37,11 @@ opens the second-level menu: **1 PLAYER**, **2 PLAYERS (AI CO-OP)**, **BACK**.
   AI that fights alongside you and respawns on its own (3 lives each, shared score). Above the
   touch D-pad (or with `T` on a keyboard) you can switch the ally between **ATTACK** and
   **DEFENCE**: in ATTACK the ally rushes the nearest enemy and grabs power-ups when they appear,
-  breaking bricks on its route; in DEFENCE it holds a guard cell beside the eagle, intercepts
-  enemies approaching the base, and body-blocks shells aimed at the eagle or its brick ring even
-  if that costs a life. The choice persists between runs.
+  breaking bricks on its route; in DEFENCE it actively guards the eagle: it aims and fires at the
+  enemy closest to the base, moves between firing lanes inside the base perimeter instead of
+  standing still, sidesteps enemy shells aimed at itself, rushes enemies that get close, and
+  body-blocks a shell only when its path to the eagle is clear (a shell that will hit a
+  base-ring brick is left to that wall). The choice persists between runs.
 - **HELP**: three pages — modes (Campaign/Survival descriptions), all eight power-ups (Star,
   Helmet, Clock, Grenade, Shovel, Life, Frost, Melt) and all three enemy tank types (Basic, Fast,
   Armor).
@@ -153,7 +155,7 @@ transaction and deletes both temporary scripts afterwards. Re-running is safe.
 Optional post-install hooks (need `GITHUB_TOKEN` in `deploy.env`):
 - `-UpdateApiBaseUrl` sets the repository variable `API_BASE_URL` to the new
   `<PUBLIC_URL>/api/`;
-- `-ReleaseTag v0.9.3` also creates that git tag on the current `main` commit, so GitHub Actions
+- `-ReleaseTag v0.9.4` also creates that git tag on the current `main` commit, so GitHub Actions
   publishes a release-signed APK that points at the new API (push `main` first).
 
 The full pipeline description, verification checklist and the maintenance rule for future
