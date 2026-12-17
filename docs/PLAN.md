@@ -576,3 +576,12 @@ Validation
     respawns once cleared, both tanks sunk by Melt with 0 lives -> gameover, both respawn
     together with lives remaining. JS syntax + level checks pass; deployed live and
     verified hash/release `v0.12.1` APK.
+- M33: done. Power-up lifetime doubled and overall drop rate doubled:
+  * `POWERUP_TTL = 24` exported; `spawnPowerup()` now creates power-ups with `ttl: 24`
+    (was 12 s, so they stay twice as long; last-3s blinking still applies).
+  * `DROP_AT = {3, 6, 9, 12, 15, 18}`: every 3rd enemy carries a power-up, giving 6 drops
+    per 20-enemy stage instead of 3 (kills 4, 11, 18), while the existing Star weighting
+    (4:1 vs each other type) is unchanged.
+  * Validation: Node test confirms spawned power-up TTL is 24 and exactly 6 of the 20 stage
+    enemies (positions 3/6/9/12/15/18) have `drop=true`; existing firepower, death/respawn,
+    level and syntax checks pass; deployed live, hash-verified, release `v0.13.0` APK.

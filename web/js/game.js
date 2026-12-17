@@ -25,8 +25,10 @@ const POINTS = { basic: 100, fast: 200, armor: 400 };
 const BULLET_SPEED = { player: 120, ally: 120, basic: 80, fast: 100, armor: 80 };
 // cumulative odds for basic / fast; the rest are armor. Stage 1 is mostly basic tanks.
 const TYPE_MIX = [[0.7, 0.9], [0.5, 0.8], [0.4, 0.7]];
-// the 4th, 11th and 18th enemies carry a power-up
-const DROP_AT = new Set([4, 11, 18]);
+// every 3rd enemy (kills 3, 6, 9, 12, 15, 18) carries a power-up: 6 drops per stage
+const DROP_AT = new Set([3, 6, 9, 12, 15, 18]);
+// Power-ups stay on the field for 24 seconds (twice the original 12 s lifetime).
+export const POWERUP_TTL = 24;
 
 // Facts shown on the help screen, kept next to the values they describe.
 export const HELP = {
@@ -1173,7 +1175,7 @@ export class Game {
       const x = c * TILE, y = r * TILE;
       if (this.allTanks().some((t) => hits(x, y, TILE, t.x, t.y, TANK))) continue;
       const type = this.pickPowerupType();
-      this.powerups.push({ type, x, y, ttl: 12 });
+      this.powerups.push({ type, x, y, ttl: POWERUP_TTL });
       return;
     }
   }
