@@ -70,24 +70,24 @@ current UTC calendar month.
   `error_rate_threshold` (0.5 => fires when strictly above 50%), `error_cooldown_minutes` (60),
   `budget_cooldown_minutes` (1440).
 
-### Email transport note
+### Email transport
 
 The shared host's PHP `mail()`/sendmail proxy returns `Permission denied` (`mail()` -> false), so
 the monitoring code supports external transports:
 
-- **Resend relay (recommended for this host):** create a Resend API key and set
-  `monitoring.email.provider = 'relay'`, `monitoring.email.relay.type = 'resend'`,
-  `monitoring.email.relay.token = 're_...'`, `monitoring.email.from =
-  'BattleCity Monitor <onboarding@resend.dev>'` (or a verified domain sender). The API call goes
-  over HTTPS to `https://api.resend.com/emails`.
+- **Resend relay (live configuration):** the host uses `monitoring.email.provider = 'relay'`,
+  `monitoring.email.relay.type = 'resend'`, `monitoring.email.relay.token = '<.local/resend.key>'`
+  and `monitoring.email.from = 'BattleCity Monitor <onboarding@resend.dev>'`; requests go over
+  HTTPS to `https://api.resend.com/emails` and are delivered to `elysiumer@gmail.com`.
 - **SMTP:** set `monitoring.email.provider = 'smtp'` and `monitoring.email.smtp` (for example
   `smtp.gmail.com`, port 587, `tls`, Gmail address + app password).
 - **Generic JSON relay:** `provider = 'relay'`, `relay.type = 'json'`, `relay.url`, optional
   `relay.token`; POSTs `{to, from, subject, text}` with `Authorization: Bearer <token>` if set.
 
-Until a working transport is configured, reports/alerts are still generated, evaluated and logged
-in `bc_monitor_notifications` (visible via `action=notifications`) and recorded in
-`bc_monitor_alerts`, but the email send is marked `ok=0` with the transport error.
+If a transport is unavailable or misconfigured, reports/alerts are still generated, evaluated and
+logged in `bc_monitor_notifications` (visible via `action=notifications`) and recorded in
+`bc_monitor_alerts`, with the send marked `ok=0` and the transport error. On the live host the
+Resend test email and weekly report both delivered successfully (`ok=true`, notifications #3/#4).
 
 ## Alerts and scheduled reports
 
@@ -101,9 +101,10 @@ in `bc_monitor_notifications` (visible via `action=notifications`) and recorded 
   (`cloudflare-worker/src/index.js`, `wrangler.toml` `[triggers] crons = ["0 9 * * 1"]`) has a
   `scheduled()` handler that calls `MONITOR_URL` (`.../api/monitoring?action=report&period=week`)
   with `Authorization: Bearer <MONITOR_TOKEN>`. Secrets `MONITOR_URL`/`MONITOR_TOKEN` are uploaded
-  by `scripts/deploy-cloudflare-worker.ps1` when `.local/monitor-token.txt` exists. The handler
-  generates the weekly report and sends it via the configured email transport; every run is
-  visible in notifications.
+  by `scripts/deploy-cloudflare-worker.ps1` when `.local/monitor-token.txt` exists. The schedule is
+  live in Cloudflare (confirmed via the Workers schedules API), and a real weekly report send
+  through the Resend relay delivered to `elysiumer@gmail.com` (`ok=true`). Every run is logged in
+  notifications.
 
 Test commands:
 
@@ -126,6 +127,14 @@ Bearer token from `config.php` -> `battlecity_monitor` (`url`, `token`) and acce
 such as "How much did BattleCity AI spend this week?", "What were the slowest/most expensive map
 requests?", "What is the error rate and which tools were called?" and "Is the BattleCity service
 healthy / budget exceeded?". The tool returns the API JSON summary (no direct database access).
+
+## Demo video
+
+[`docs/media/battlecity-monitoring.mp4`](media/battlecity-monitoring.mp4) — 58 s, 1280x720,
+H.264 MP4 (silent animated tour): per-request model telemetry, slowest/expensive/error request
+ranking, MCP tool call counts, monitoring API + JSON response, AI-agent tool call/answer, immediate
+error-spike/budget alerts, Resend email delivery, Cloudflare weekly cron and live URLs. Generated
+from the live `/api/monitoring` data (all period) on 2026-12-17.
 
 ## Ops / deploy
 
