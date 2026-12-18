@@ -1,4 +1,4 @@
-import { TILE, GRID, ROWS, PLAYER_SPAWN, ALLY_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js?v=0.15.0";
+import { TILE, GRID, ROWS, PLAYER_SPAWN, ALLY_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js?v=0.16.0";
 
 export const FIELD_W = GRID * TILE;
 export const FIELD_H = ROWS * TILE;
@@ -46,8 +46,59 @@ const BULLET_SPEED = { player: 120, ally: 120, basic: 80, fast: 100, armor: 80 }
 const TYPE_MIX = [[0.7, 0.9], [0.5, 0.8], [0.4, 0.7]];
 // every 3rd enemy (kills 3, 6, 9, 12, 15, 18) carries a power-up: 6 drops per stage
 const DROP_AT = new Set([3, 6, 9, 12, 15, 18]);
-// Power-ups stay on the field for 24 seconds (twice the original 12 s lifetime).
+// Power-ups stay on the field for 24 seconds by default (twice the original 12 s lifetime).
+// Custom maps can store their own 1-600 second lifetime; all other modes use 24 s.
 export const POWERUP_TTL = 24;
+export const BONUS_LIFETIME_MIN = 1;
+export const BONUS_LIFETIME_MAX = 600;
+export const BONUS_LIFETIME_DEFAULT = POWERUP_TTL;
+
+// Clamps a custom-map bonus lifetime (seconds) to an integer 1-600; missing/invalid -> 24.
+export function normalizeBonusLifetime(raw) {
+  if (raw === null || raw === undefined || raw === "") return BONUS_LIFETIME_DEFAULT;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return BONUS_LIFETIME_DEFAULT;
+  return Math.max(BONUS_LIFETIME_MIN, Math.min(BONUS_LIFETIME_MAX, Math.round(n)));
+}
+
+// Normalizes optional custom-map bonus spawn places into sorted, unique [row, col] pairs.
+export function normalizeBonusSpawns(raw) {
+  const list = Array.isArray(raw) ? raw : [];
+  const seen = new Set();
+  const out = [];
+  for (const entry of list) {
+    if (!Array.isArray(entry) || entry.length !== 2) continue;
+    const [r, c] = entry;
+    if (!Number.isInteger(r) || !Number.isInteger(c)) continue;
+    if (r < 0 || r >= ROWS || c < 0 || c >= GRID) continue;
+    const key = r * GRID + c;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push([r, c]);
+  }
+  out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  return out;
+}
+
+// Custom maps store counts for each enemy type; the total is their sum (1-100 enemies).
+export const ENEMY_TYPES = ["basic", "fast", "armor"];
+export const DEFAULT_ENEMY_COUNTS = Object.freeze({ basic: 14, fast: 4, armor: 2 });
+export const ENEMY_COUNT_MIN_TOTAL = 1;
+export const ENEMY_COUNT_MAX_TOTAL = 100;
+
+export function normalizeEnemyCounts(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...DEFAULT_ENEMY_COUNTS };
+  const out = {};
+  let total = 0;
+  for (const type of ENEMY_TYPES) {
+    const n = Number(raw[type] ?? 0);
+    const value = Number.isFinite(n) ? Math.max(0, Math.min(ENEMY_COUNT_MAX_TOTAL, Math.round(n))) : 0;
+    out[type] = value;
+    total += value;
+  }
+  if (total < ENEMY_COUNT_MIN_TOTAL || total > ENEMY_COUNT_MAX_TOTAL) return { ...DEFAULT_ENEMY_COUNTS };
+  return out;
+}
 
 // Facts shown on the help screen, kept next to the values they describe.
 export const HELP = {
@@ -92,19 +143,30 @@ export class Game {
     this.survivalRows = null;
     this.nextSurvivalMap = null;
     this.customBonusRates = null;
+    this.customBonusSpawns = [];
+    this.customBonusSpawnCursor = 0;
+    this.powerupTtl = POWERUP_TTL;
+    this.customEnemyCounts = null;
+    this.stageEnemyTotal = TOTAL_ENEMIES;
     this.events = [];
     this.reset();
   }
 
   // players: "solo" | "coop" (the second tank is driven by the AI ally).
-  // options: { survival: boolean, map: string[], custom: boolean, bonusRates: object } — survival
-  // uses the given generated map and keeps going through randomly generated stages instead of the
-  // 3 campaign stages. Custom maps are unranked single-stage maps with per-map bonus drop rates.
+  // options: { survival: boolean, map: string[], custom: boolean, bonusRates: object,
+  // bonusSpawns: [[row,col]], bonusLifetime: number } — survival uses the given generated map
+  // and keeps going through randomly generated stages instead of the 3 campaign stages. Custom
+  // maps are unranked single-stage maps with per-map bonus drop rates, optional fixed spawn
+  // places and bonus lifetime.
   start(players = "solo", options = {}) {
     this.mode = players === "coop" ? "coop" : "solo";
     this.playMode = options.custom ? "custom" : (options.survival ? "survival" : "campaign");
     this.survivalRows = (options.survival || options.custom) ? (options.map || this.levels[0]) : null;
     this.customBonusRates = options.custom ? normalizeBonusRates(options.bonusRates) : null;
+    this.customBonusSpawns = options.custom ? normalizeBonusSpawns(options.bonusSpawns) : [];
+    this.customBonusSpawnCursor = 0;
+    this.powerupTtl = options.custom ? normalizeBonusLifetime(options.bonusLifetime) : POWERUP_TTL;
+    this.customEnemyCounts = options.custom ? normalizeEnemyCounts(options.enemyCounts) : null;
     this.nextSurvivalMap = null;
     this.reset();
   }
@@ -142,6 +204,7 @@ export class Game {
     this.lives2 = 3;
     this.totalKills = 0;
     this.nextSurvivalMap = null;
+    this.customBonusSpawnCursor = 0;
     this.runId = (this.runId || 0) + 1;
     this.startStage(0);
   }
@@ -163,8 +226,23 @@ export class Game {
     this.killed = 0;
     this.spawnTimer = 0.6;
     this.spawnIndex = 0;
-    // Pre-roll the 20-enemy roster so the HUD can show each remaining enemy's tank type.
-    this.enemyRoster = Array.from({ length: TOTAL_ENEMIES }, () => this.pickType());
+    // Pre-roll the enemy roster so the HUD can show each remaining enemy's tank type.
+    // Campaign/survival keep the classic 20-enemy stage mix; custom maps use their counts.
+    if (this.playMode === "custom" && this.customEnemyCounts) {
+      const roster = [];
+      for (const type of ENEMY_TYPES) {
+        for (let i = 0; i < this.customEnemyCounts[type]; i++) roster.push(type);
+      }
+      for (let i = roster.length - 1; i > 0; i--) {
+        const j = Math.floor(this.rng() * (i + 1));
+        [roster[i], roster[j]] = [roster[j], roster[i]];
+      }
+      this.enemyRoster = roster;
+      this.stageEnemyTotal = roster.length;
+    } else {
+      this.enemyRoster = Array.from({ length: TOTAL_ENEMIES }, () => this.pickType());
+      this.stageEnemyTotal = TOTAL_ENEMIES;
+    }
     this.remainingByType = { basic: 0, fast: 0, armor: 0 };
     for (const type of this.enemyRoster) this.remainingByType[type] += 1;
     this.frozen = 0;
@@ -198,7 +276,7 @@ export class Game {
   }
 
   get remainingEnemies() {
-    return TOTAL_ENEMIES - this.killed;
+    return (this.stageEnemyTotal ?? TOTAL_ENEMIES) - this.killed;
   }
 
   update(dt, input = {}) {
@@ -254,7 +332,7 @@ export class Game {
     this.updateBullets(dt);
     this.spawnEnemies(dt);
     this.collectPowerups();
-    if (this.state === "play" && this.killed >= TOTAL_ENEMIES) {
+    if (this.state === "play" && this.killed >= (this.stageEnemyTotal ?? TOTAL_ENEMIES)) {
       this.state = "stageclear";
       this.timer = 2.0;
       if (this.playMode === "survival") this.emit("needmap", { stage: this.stage + 1 });
@@ -1175,7 +1253,7 @@ export class Game {
   }
 
   spawnEnemies(dt) {
-    if (this.spawned >= TOTAL_ENEMIES) return;
+    if (this.spawned >= (this.stageEnemyTotal ?? TOTAL_ENEMIES)) return;
     this.spawnTimer -= dt;
     if (this.spawnTimer > 0 || this.enemies.length >= MAX_ON_FIELD) return;
     const sp = ENEMY_SPAWNS[this.spawnIndex % ENEMY_SPAWNS.length];
@@ -1202,14 +1280,41 @@ export class Game {
     return r < fastMax ? "fast" : "armor";
   }
 
+  // Picks the next available configured bonus spawn place (rotating through the map's marked
+  // tiles). Marked tiles must be empty/ice and free of tanks and existing bonuses.
+  pickConfiguredBonusSpawn() {
+    const spawns = this.customBonusSpawns;
+    if (!spawns.length) return null;
+    for (let i = 0; i < spawns.length; i++) {
+      const idx = (this.customBonusSpawnCursor + i) % spawns.length;
+      const [r, c] = spawns[idx];
+      const ch = this.grid[r][c];
+      if (ch !== "." && ch !== "I") continue;
+      const x = c * TILE, y = r * TILE;
+      if (this.allTanks().some((t) => hits(x, y, TILE, t.x, t.y, TANK))) continue;
+      if (this.powerups.some((pu) => pu.x === x && pu.y === y)) continue;
+      this.customBonusSpawnCursor = (idx + 1) % spawns.length;
+      return { x, y };
+    }
+    return null;
+  }
+
   spawnPowerup(forcedType = null) {
+    if (this.playMode === "custom") {
+      const marked = this.pickConfiguredBonusSpawn();
+      if (marked) {
+        const type = forcedType || this.pickPowerupType();
+        this.powerups.push({ type, x: marked.x, y: marked.y, ttl: this.powerupTtl });
+        return;
+      }
+    }
     for (let i = 0; i < 200; i++) {
       const r = Math.floor(this.rng() * ROWS), c = Math.floor(this.rng() * GRID);
       if (this.grid[r][c] !== "." && this.grid[r][c] !== "I") continue;
       const x = c * TILE, y = r * TILE;
       if (this.allTanks().some((t) => hits(x, y, TILE, t.x, t.y, TANK))) continue;
       const type = forcedType || this.pickPowerupType();
-      this.powerups.push({ type, x, y, ttl: POWERUP_TTL });
+      this.powerups.push({ type, x, y, ttl: this.powerupTtl });
       return;
     }
   }

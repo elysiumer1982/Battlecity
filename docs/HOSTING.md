@@ -67,8 +67,8 @@ Steps performed:
    executes their statements and returns the table list.
 6. Verifies `GET <PUBLIC_URL>/api/health` (`ok`, `db`) and compares SHA-256 of every public file
    (all web files except dotfiles such as `.htaccess`) with the local copy.
-7. Runs `scripts/api-smoke.ps1 -Base <PUBLIC_URL>/api/` (36 checks: auth, tokens, score
-   validation, leaderboard, login search, custom maps with bonusRates/mine/delete, logout), then calls the temporary installer with `action=cleanup`
+7. Runs `scripts/api-smoke.ps1 -Base <PUBLIC_URL>/api/` (41 checks: auth, tokens, score
+   validation, leaderboard, login search, custom maps with bonusRates/spawns/lifetime/delete and enemyCounts, logout), then calls the temporary installer with `action=cleanup`
    which deletes `bc_users` rows with `username LIKE 'smoke\_%'` (cascades to their tokens/scores).
 8. Removes the temporary installer over FTP in `finally` (also on failure).
 9. Optional hooks: `-UpdateApiBaseUrl` PUTs the GitHub variable `API_BASE_URL`; `-ReleaseTag`
@@ -89,7 +89,7 @@ Steps performed:
    replaced), fetches `?t=<token>&tokens=1|0` over HTTPS. The exporter reads the old server's own
    `api/config.php` and returns JSON: `bc_users` (id, username, password_hash, created_at),
    `bc_scores` (id, user_id, score, stage, kills, result, created_at), non-expired `bc_tokens`,
-   `bc_custom_maps` (id, user_id, author, title, map_rows, bonus_rates, created_at) and `bc_migrations`, skipping
+   `bc_custom_maps` (id, user_id, author, title, map_rows, bonus_rates, bonus_spawns, bonus_lifetime, enemy_counts, created_at) and `bc_migrations`, skipping
    any table that does not exist.
 2. Saves the raw JSON as a private backup in `.local\migration-backup-<timestamp>.json`
    (git-ignored; contains password hashes and session hashes) and removes the exporter from the
@@ -101,7 +101,7 @@ Steps performed:
    - scores: inserts rows mapped to the new user id, skipping exact duplicates
      (user_id, score, stage, kills, result, created_at) so re-running is safe;
    - tokens: `INSERT IGNORE` non-expired, still-valid tokens for mapped users;
-   - custom maps: copy author, title, rows, bonus_rates and created_at, mapping the uploader user id when
+   - custom maps: copy author, title, rows, bonus_rates, bonus_spawns, bonus_lifetime, enemy_counts and created_at, mapping the uploader user id when
      present, skipping exact duplicates so re-running is safe;
    - migration names: `INSERT IGNORE` into `bc_migrations` when the table exists;
    - returns counts of inserted/updated/skipped rows.

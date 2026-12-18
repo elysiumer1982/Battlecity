@@ -8,7 +8,7 @@ $failures = 0
 
 function Call([string]$method, [string]$path, $body = $null, [string]$token = '') {
   $args = @{ Method = $method; Uri = "$Base$path"; UseBasicParsing = $true; ContentType = 'application/json'; DisableKeepAlive = $true; TimeoutSec = 30 }
-  if ($null -ne $body) { $args.Body = ($body | ConvertTo-Json -Compress) }
+  if ($null -ne $body) { $args.Body = ($body | ConvertTo-Json -Depth 8 -Compress) }
   if ($token) { $args.Headers = @{ Authorization = "Bearer $token" } }
   for ($attempt = 1; $attempt -le 8; $attempt++) {
     try {
@@ -112,19 +112,31 @@ $badRates = Call POST '/maps/custom' @{ title = 'bad rates'; rows = $mapRows; bo
 Expect 'custom map bonusRates total above 100 is rejected (422)' ($badRates.status -eq 422) "status=$($badRates.status)"
 $badRateType = Call POST '/maps/custom' @{ title = 'bad rate type'; rows = $mapRows; bonusRates = @{ star = 1.5; helmet = 3; clock = 3; grenade = 3; shovel = 3; life = 3; frost = 3; melt = 3 } } $token
 Expect 'non-integer custom map bonusRates is rejected (422)' ($badRateType.status -eq 422) "status=$($badRateType.status)"
+$badLifetime = Call POST '/maps/custom' @{ title = 'bad lifetime'; rows = $mapRows; bonusLifetime = 0 } $token
+Expect 'custom map bonusLifetime out of range is rejected (422)' ($badLifetime.status -eq 422) "status=$($badLifetime.status)"
+$badSpawn = Call POST '/maps/custom' @{ title = 'bad spawn'; rows = $mapRows; bonusSpawns = @(,@(0,0)) } $token
+Expect 'custom map bonusSpawns on locked spawn tile is rejected (422)' ($badSpawn.status -eq 422) "status=$($badSpawn.status)"
+$badEnemies = Call POST '/maps/custom' @{ title = 'bad enemies'; rows = $mapRows; enemyCounts = @{ basic = 0; fast = 0; armor = 0 } } $token
+Expect 'custom map enemyCounts total zero is rejected (422)' ($badEnemies.status -eq 422) "status=$($badEnemies.status)"
 $bonusRates = @{ star = 20; helmet = 10; clock = 5; grenade = 5; shovel = 5; life = 5; frost = 5; melt = 5 }
-$upload = Call POST '/maps/custom' @{ title = 'Smoke test map'; author = 'ignored'; rows = $mapRows; bonusRates = $bonusRates } $token
-Expect 'custom map upload is attributed to signed-in user with bonus rates (201)' ($upload.status -eq 201 -and $upload.body.map.author -eq $user -and $upload.body.map.mine -eq $true -and $upload.body.map.rows.Count -eq 17 -and $upload.body.map.rows[16] -eq '......E......' -and $upload.body.map.bonusRates.star -eq 20 -and $upload.body.map.bonusRates.helmet -eq 10) "status=$($upload.status) author=$($upload.body.map.author)"
+$bonusSpawns = @(@(1,1), @(12,10))
+$enemyCounts = @{ basic = 3; fast = 2; armor = 1 }
+$upload = Call POST '/maps/custom' @{ title = 'Smoke test map'; author = 'ignored'; rows = $mapRows; bonusRates = $bonusRates; bonusSpawns = $bonusSpawns; bonusLifetime = 45; enemyCounts = $enemyCounts } $token
+Expect 'custom map upload is attributed to signed-in user with all settings (201)' ($upload.status -eq 201 -and $upload.body.map.author -eq $user -and $upload.body.map.mine -eq $true -and $upload.body.map.rows.Count -eq 17 -and $upload.body.map.rows[16] -eq '......E......' -and $upload.body.map.bonusRates.star -eq 20 -and $upload.body.map.bonusRates.helmet -eq 10 -and $upload.body.map.bonusLifetime -eq 45 -and $upload.body.map.bonusSpawns.Count -eq 2 -and $upload.body.map.bonusSpawns[0][0] -eq 1 -and $upload.body.map.bonusSpawns[1][1] -eq 10 -and $upload.body.map.enemyCounts.basic -eq 3 -and $upload.body.map.enemyCounts.fast -eq 2 -and $upload.body.map.enemyCounts.armor -eq 1) "status=$($upload.status) author=$($upload.body.map.author)"
 $listAfter = Call GET '/maps/custom?limit=30'
 $foundMap = @($listAfter.body.maps | Where-Object { $_.id -eq $upload.body.map.id })
-Expect 'uploaded custom map appears in community list with bonus rates and mine=false for guests' ($listAfter.status -eq 200 -and $foundMap.Count -eq 1 -and $foundMap[0].title -eq 'Smoke test map' -and $foundMap[0].mine -eq $false -and $foundMap[0].bonusRates.star -eq 20 -and $foundMap[0].bonusRates.melt -eq 5) "status=$($listAfter.status) found=$($foundMap.Count)"
+Expect 'uploaded custom map appears in community list with settings and mine=false for guests' ($listAfter.status -eq 200 -and $foundMap.Count -eq 1 -and $foundMap[0].title -eq 'Smoke test map' -and $foundMap[0].mine -eq $false -and $foundMap[0].bonusRates.star -eq 20 -and $foundMap[0].bonusRates.melt -eq 5 -and $foundMap[0].bonusLifetime -eq 45 -and $foundMap[0].bonusSpawns.Count -eq 2 -and $foundMap[0].enemyCounts.basic -eq 3 -and $foundMap[0].enemyCounts.armor -eq 1) "status=$($listAfter.status) found=$($foundMap.Count)"
 $authList = Call GET '/maps/custom?limit=30' $null $token
 $foundAuth = @($authList.body.maps | Where-Object { $_.id -eq $upload.body.map.id })
 Expect 'signed-in owner sees mine=true in community list' ($authList.status -eq 200 -and $foundAuth.Count -eq 1 -and $foundAuth[0].mine -eq $true) "status=$($authList.status) found=$($foundAuth.Count)"
 $single = Call GET ("/maps/custom?id=" + $upload.body.map.id)
-Expect 'single custom map can be fetched by id with bonus rates and mine=false for guests' ($single.status -eq 200 -and $single.body.map.id -eq $upload.body.map.id -and $single.body.map.rows.Count -eq 17 -and $single.body.map.mine -eq $false -and $single.body.map.bonusRates.star -eq 20) "status=$($single.status)"
+Expect 'single custom map can be fetched by id with all settings and mine=false for guests' ($single.status -eq 200 -and $single.body.map.id -eq $upload.body.map.id -and $single.body.map.rows.Count -eq 17 -and $single.body.map.mine -eq $false -and $single.body.map.bonusRates.star -eq 20 -and $single.body.map.bonusLifetime -eq 45 -and $single.body.map.bonusSpawns.Count -eq 2 -and $single.body.map.enemyCounts.fast -eq 2) "status=$($single.status)"
 $singleAuth = Call GET ("/maps/custom?id=" + $upload.body.map.id) $null $token
 Expect 'single custom map reports mine=true to its owner' ($singleAuth.status -eq 200 -and $singleAuth.body.map.mine -eq $true) "status=$($singleAuth.status)"
+$defaultUpload = Call POST '/maps/custom' @{ title = 'Smoke default map'; rows = $mapRows } $token
+Expect 'custom map defaults bonus lifetime, spawns and enemy counts (201)' ($defaultUpload.status -eq 201 -and $defaultUpload.body.map.bonusLifetime -eq 24 -and @($defaultUpload.body.map.bonusSpawns).Count -eq 0 -and $defaultUpload.body.map.enemyCounts.basic -eq 14 -and $defaultUpload.body.map.enemyCounts.fast -eq 4 -and $defaultUpload.body.map.enemyCounts.armor -eq 2 -and $defaultUpload.body.map.bonusRates.star -eq 12) "status=$($defaultUpload.status)"
+$delDefault = Call DELETE ("/maps/custom?id=" + $defaultUpload.body.map.id) $null $token
+Expect 'default custom map can be deleted (200)' ($delDefault.status -eq 200) "status=$($delDefault.status)"
 $missing = Call GET '/maps/custom?id=99999999'
 Expect 'unknown custom map id returns 404' ($missing.status -eq 404) "status=$($missing.status)"
 $delAnon = Call DELETE ("/maps/custom?id=" + $upload.body.map.id)

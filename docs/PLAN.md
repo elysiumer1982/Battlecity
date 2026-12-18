@@ -774,3 +774,23 @@ Validation
   * Docs API/README/HOSTING/PLAN updated; version bumped to 0.15.0 with `check-version` passing.
     Validation: PHP lint and bonus-rate fixture tests, Node Game drop/rollout tests, PHP/JS
     syntax, smoke/live checks; deployed with migration 006 and APK verified.
+- M47: done. Bonus spawn places, bonus lifetime and per-map enemy counts in editor (v0.16.0):
+  * Editor: new **★ BONUS SPAWN** brush toggles optional bonus spawn markers on empty/ice tiles
+    (markers removed automatically when painted over with incompatible tiles; right-click removes
+    a marker first); markers saved with the map as `bonusSpawns`, spawned in rotation when custom
+    bonuses drop, with random free-tile fallback when none are marked/available. Bonus panel adds
+    **bonus lifetime** (1-600 s, default 24) and spawn-tile count/clear; new **ENEMIES** panel adds
+    basic/fast/armor counts (0-100 each, total 1-100, default 14/4/2).
+  * Gameplay: `Game.start` accepts `bonusSpawns`/`bonusLifetime`/`enemyCounts`; custom maps spawn
+    bonuses at marked places with their configured lifetime, use exact shuffled enemy counts and
+    end in victory after that total; campaign and survival keep 20-enemy stages, 24 s lifetime and
+    random bonus placement. HUD shows custom enemy total and caps icon rows at 20 with `+N`.
+  * API/DB: migrations `007_custom_map_bonus_spawns_lifetime.sql` (`bonus_spawns JSON`,
+    `bonus_lifetime SMALLINT`) and `008_custom_map_enemy_counts.sql` (`enemy_counts JSON`);
+    `CustomMaps.php` normalizes legacy rows to defaults and strictly validates uploads (422);
+    export/import data scripts include new columns; smoke test expanded to 41 checks; API/README/
+    HOSTING/PLAN docs updated; version bumped to 0.16.0 with `check-version` passing.
+  * Validation: PHP lint and bonus/spawn/lifetime/enemy fixture tests, Node Game settings/drop/
+    spawn/roster/lifetime/victory tests, JS syntax, PowerShell parse, mock editor CDP tests
+    (marker brush/toggle/right-click/clear, lifetime/enemy validation, upload/load/play settings,
+    signed-in delete, mobile layout); live checks after migration/deploy and APK verified.

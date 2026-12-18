@@ -133,7 +133,7 @@ try {
     $customMapsSkipped = 0;
     if ($customMaps !== []) {
         $findMap = $pdo->prepare('SELECT 1 FROM bc_custom_maps WHERE author = ? AND title = ? AND CAST(map_rows AS CHAR) = ? AND created_at = ?');
-        $insertMap = $pdo->prepare('INSERT INTO bc_custom_maps (user_id, author, title, map_rows, bonus_rates, created_at) VALUES (?, ?, ?, ?, ?, ?)');
+        $insertMap = $pdo->prepare('INSERT INTO bc_custom_maps (user_id, author, title, map_rows, bonus_rates, bonus_spawns, bonus_lifetime, enemy_counts, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
         foreach ($customMaps as $m) {
             $author = trim((string)($m['author'] ?? 'guest'));
             $title = trim((string)($m['title'] ?? ''));
@@ -150,6 +150,33 @@ try {
             } else {
                 $rates = (string)$rates;
             }
+            $spawns = $m['bonus_spawns'] ?? ($m['bonusSpawns'] ?? null);
+            if (is_array($spawns)) {
+                $spawns = json_encode(array_values($spawns), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            } elseif ($spawns === null || $spawns === '') {
+                $spawns = null;
+            } else {
+                $spawns = (string)$spawns;
+            }
+            $enemies = $m['enemy_counts'] ?? ($m['enemyCounts'] ?? null);
+            if (is_array($enemies)) {
+                $enemies = json_encode($enemies, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            } elseif ($enemies === null || $enemies === '') {
+                $enemies = null;
+            } else {
+                $enemies = (string)$enemies;
+            }
+            $lifetime = $m['bonus_lifetime'] ?? ($m['bonusLifetime'] ?? null);
+            if (is_numeric($lifetime)) {
+                $lifetime = (int)$lifetime;
+                if ($lifetime < 1 || $lifetime > 600) {
+                    $lifetime = null;
+                }
+            } elseif ($lifetime === null || $lifetime === '') {
+                $lifetime = null;
+            } else {
+                $lifetime = null;
+            }
             $created = (string)($m['created_at'] ?? '');
             if ($title === '' || $rows === '') {
                 continue;
@@ -164,7 +191,7 @@ try {
             }
             $oldUserId = (int)($m['user_id'] ?? 0);
             $userId = isset($map[$oldUserId]) ? $map[$oldUserId] : null;
-            $insertMap->execute([$userId, $author, $title, $rows, $rates, $created]);
+            $insertMap->execute([$userId, $author, $title, $rows, $rates, $spawns, $lifetime, $enemies, $created]);
             $customMapsInserted++;
         }
     }
