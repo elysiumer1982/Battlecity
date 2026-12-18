@@ -806,3 +806,21 @@ Validation
   * Docs/version bump to 0.16.1 with `check-version`; regression tests cover straddling
     melt deaths, navigation resets, reachable goal choice, firing across water and defend
     fallback. Deployed and APK verified.
+- M49: done. AI map generator for the map editor (v0.17.0):
+  * Editor: new **AI MAP GENERATOR** chat panel (prompt input, Enter-to-send, chat log bubbles,
+    loading/error/success status). A 1-500 character description is sent to
+    `POST /api/maps/custom/generate`; the validated generated map + suggested title load into
+    the grid, bonus/enemy settings reset to defaults, and bonus spawn markers clear. Users edit
+    the map normally and only upload if they choose; generation never saves/uploads.
+  * Backend: `api/src/EditorMaps.php` adds editor-specific prompt/spec/long-term rules, JSON
+    extraction with fenced/array tolerance, repair of eagle/spawns/sealed-eagle, strict
+    `custom_map_validate()` checks, validator-feedback retries, shared `map_ai` provider
+    failover and a validated local fallback; generation is rate-limited per IP (20/10 min).
+    API endpoint `POST /maps/custom/generate` returns `{ok, title, rows, meta}`.
+  * MCP: `api/mcp.php` (1.1.0) adds `create_editor_map`, `validate_editor_map` and
+    `get_editor_map_prompt` (with long-term rules), documented in docs/MAPS.md/API.md.
+  * Validation/docs: PHP editor-map fixture tests (spec example valid, extraction, repair,
+    fallback, description limits), smoke test expanded to 43 checks (generation description
+    validation), docs API/MAPS/HOSTING/README/PLAN updated, version 0.17.0 with
+    `check-version`; mock editor CDP tests cover generation/loading/editing/upload and errors,
+    live deployment + MCP + browser verification and APK.

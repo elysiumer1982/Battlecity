@@ -106,6 +106,10 @@ for ($i = 0; $i -lt 16; $i++) { $mapRows += '.............' }
 $mapRows += '......E......'
 $customList = Call GET '/maps/custom?limit=5'
 Expect 'custom map list is public (200)' ($customList.status -eq 200 -and $null -ne $customList.body.maps) "status=$($customList.status)"
+$genEmpty = Call POST '/maps/custom/generate' @{ description = '   ' }
+Expect 'custom map AI generation with empty description is rejected (422)' ($genEmpty.status -eq 422) "status=$($genEmpty.status)"
+$genLong = Call POST '/maps/custom/generate' @{ description = ('x' * 501) }
+Expect 'custom map AI generation with description above 500 chars is rejected (422)' ($genLong.status -eq 422) "status=$($genLong.status)"
 $badMap = Call POST '/maps/custom' @{ title = 'bad'; rows = @('.............') } $token
 Expect 'invalid custom map is rejected (422)' ($badMap.status -eq 422) "status=$($badMap.status)"
 $badRates = Call POST '/maps/custom' @{ title = 'bad rates'; rows = $mapRows; bonusRates = @{ star = 90; helmet = 20; clock = 3; grenade = 3; shovel = 3; life = 3; frost = 3; melt = 3 } } $token
