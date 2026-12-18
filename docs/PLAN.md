@@ -658,3 +658,21 @@ Validation
     opencode-go (glm-5.3-flash) -> opencode-deepseek (deepseek-v4.1-flash) ->
     opencode-mimo (mimo-v2.6-flash)` (4 usable providers; empty-key slots still skipped).
   * `/api/health` returns ok/db true after config update; docs/MAPS live provider table updated.
+- M40: done. Live map-generation performance test + narrated MP4 video:
+  * Test: 3 sequential 60 s stages against `POST https://co542363.tw1.ru/battlecity/api/maps/survival`
+    (`{"difficulty":1}`, HTTPS keep-alive, no waiting between scheduled requests): 1 rps (60
+    planned) -> 20×200, 38×429, 2 network resets, 200 latency avg 2.28 s / p50 1.43 / p95 4.24 /
+    max 6.69; 2 rps (120) -> 20×200, 98×429, 2 resets, avg 2.81 / p50 1.31 / p95 5.91 / max
+    9.60; 3 rps (180) -> 20×200, 155×429, 5 resets, avg 3.33 / p50 1.74 / p95 6.87 / max 11.47.
+    All 60 admitted requests returned valid 17-row AI maps; 0 local fallbacks; no HTTP 5xx;
+    429s averaged ~220-335 ms. Root limitation: `survival_map_throttle` per-IP 20 requests /
+    sliding 60 s, so accepted throughput caps at 20 maps/min/IP regardless of 1/2/3 rps.
+  * Failover under load: Gemini Proxy 37 maps (19 HTTP 429 quota errors during bursts, all
+    absorbed), OpenCode Go GLM 21 maps, OpenCode DeepSeek 2 maps, OpenCode MiMo 0; monitoring
+    day totals after test 126 requests / 104 ok / 22 errors / 129,998 tokens / $0.013258.
+  * Video: `docs/media/battlecity-mapgen-loadtest.mp4` — 100.4 s, 1280x720, 20 fps H.264
+    yuv420p + AAC mono narration (Microsoft Zira voice), 4,051,323 bytes, sha256
+    `5080d32e9a176224c6e2fae9fd1954bb03dc8a95f316a3f093f771fcee617319`; seven animated scenes
+    (title, setup, results table/latency bars, per-IP throttle rule, provider failover, limits &
+    next steps, summary) with deterministic Chrome CDP frames + ffmpeg encode. Linked from
+    README and docs/MONITORING.md; source frames/audio remain in temp (not committed).

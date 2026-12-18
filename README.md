@@ -72,7 +72,9 @@ examples live in [`docs/grafana/`](docs/grafana/). Per-model-request monitoring 
 cost, latency, errors/retries, MCP tool calls), the agent tool and weekly email report/immediate
 alerts are documented in [`docs/MONITORING.md`](docs/MONITORING.md); a 70.5-second demo video
 (including the Grafana Cloud dashboard and updated 26-panel review) is at
-[`docs/media/battlecity-monitoring.mp4`](docs/media/battlecity-monitoring.mp4).
+[`docs/media/battlecity-monitoring.mp4`](docs/media/battlecity-monitoring.mp4). A narrated
+100.4-second map-generation load-test video (1/2/3 rps results and per-IP throttle limits) is at
+[`docs/media/battlecity-mapgen-loadtest.mp4`](docs/media/battlecity-mapgen-loadtest.mp4).
 
 The battlefield is a **17×13** tile grid (the classic 13×13 layout plus four extra rows above
 the base) in both campaign and survival. The canvas scales to fit both the available width and
