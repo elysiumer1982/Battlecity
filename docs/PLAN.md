@@ -824,3 +824,17 @@ Validation
     validation), docs API/MAPS/HOSTING/README/PLAN updated, version 0.17.0 with
     `check-version`; mock editor CDP tests cover generation/loading/editing/upload and errors,
     live deployment + MCP + browser verification and APK.
+- M50: done. AI editor generation now also generates enemy counts and bonus settings (v0.18.0):
+  * `editor_map_spec()`/`editor_map_user_prompt()`/long-term rules now require returning
+    `enemyCounts` (basic/fast/armor 0-100, total 1-100), `bonusRates` (all 8 keys 0-100,
+    total <=100), `bonusLifetime` (1-600) and optional `bonusSpawns` alongside title/rows.
+  * `editor_map_extract()` preserves the settings fields; generation validates them with the
+    same `custom_map_parse_*` validators as uploads and retries with feedback on invalid layout
+    or settings. `editor_map_settings_from_description()` derives valid fallback settings from
+    description keywords (enemy count/type, bonus frequency/specific bonuses, lifetime wording)
+    and fills omitted settings; fallback returns validated settings too.
+  * API `POST /maps/custom/generate` and MCP `create_editor_map`/`get_editor_map_prompt` return
+    and document the settings; the editor applies generated enemy counts, bonus rates, lifetime
+    and bonus spawn markers after loading the rows and summarizes them in the chat log.
+  * Docs MAPS/API/HOSTING/README/PLAN updated; PHP fixtures + mock browser tests updated;
+    version bumped to 0.18.0; live API/MCP/browser verification and APK after deploy.

@@ -10,7 +10,7 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.17.0`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.17.0.apk>
+- Direct APK (`v0.18.0`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.18.0.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). From `v0.5.0` on the APK is
 signed with a stable release key, so newer versions install straight over older ones. Builds up to
@@ -64,12 +64,13 @@ Choosing Campaign or Survival opens the second-level menu: **1 PLAYER**, **2 PLA
   Armor 2 by default; total 1-100 enemies with exact type counts, shuffled per run). Signed-in
   users can **DELETE** their own community maps near LOAD/PLAY (guest maps cannot be deleted;
   others' maps return 404). The **AI MAP GENERATOR** chat panel accepts any map description (1-500
-  chars), asks the shared `map_ai` provider failover for a validated map and loads it into the
-  editor with a suggested title (bonus/enemy settings reset to defaults); the user can then edit
-  the map and decides whether to upload it—nothing is saved automatically. Invalid model output is
-  repaired, retried with validator feedback, or replaced by a validated local fallback. Invalid or
-  disconnected maps are rejected with the reason; water counts as passable during map validation
-  because **Frost** turns it into walkable ice.
+  chars), asks the shared `map_ai` provider failover for a validated map bundle and loads it into
+  the editor: title, rows, enemy counts (basic/fast/armor), bonus drop rates, bonus lifetime and
+  optional bonus spawn places all reflect the description. The user can then edit the map and
+  settings and decides whether to upload it—nothing is saved automatically. Invalid model output
+  is repaired, retried with validator feedback, or replaced by a validated local fallback with
+  description-derived settings. Invalid or disconnected maps are rejected with the reason; water
+  counts as passable during map validation because **Frost** turns it into walkable ice.
 - **HELP**: three pages — modes (Campaign/Survival descriptions), all eight power-ups (Star,
   Helmet, Clock, Grenade, Shovel, Life, Frost, Melt) and all three enemy tank types (Basic, Fast,
   Armor).
@@ -140,7 +141,7 @@ destroys opposing shells it meets without slowing down.
 Menu: `Up/Down` select, `Enter/Space` confirm, tap or click an item; in Help `Left/Right` flips
 pages, `Enter/Esc` or the on-screen **BACK** row (same yellow label + tank cursor as Options)
 returns to the previous screen; in Options `Enter` toggles the row. The main menu also shows
-the app version (`APP v0.17.0`) in the bottom-right corner of the canvas. The menu is the hub: the
+the app version (`APP v0.18.0`) in the bottom-right corner of the canvas. The menu is the hub: the
 sign-in form stays below the canvas on menu screens, **SCORES** opens the scoreboard with its
 search-by-login box (scores are not shown under the main menu itself), and **EDITOR** opens the
 community map editor overlay (BACK TO MENU / Escape while not typing returns to the menu). In a game those panels
@@ -215,7 +216,7 @@ transaction and deletes both temporary scripts afterwards. Re-running is safe.
 Optional post-install hooks (need `GITHUB_TOKEN` in `deploy.env`):
 - `-UpdateApiBaseUrl` sets the repository variable `API_BASE_URL` to the new
   `<PUBLIC_URL>/api/`;
-- `-ReleaseTag v0.17.0` also creates that git tag on the current `main` commit, so GitHub Actions
+- `-ReleaseTag v0.18.0` also creates that git tag on the current `main` commit, so GitHub Actions
   publishes a release-signed APK that points at the new API (push `main` first).
 
 The full pipeline description, verification checklist and the maintenance rule for future
