@@ -1,6 +1,6 @@
-import { TILE, GRID, ROWS, EAGLE } from "./levels.js?v=0.15.0";
-import { FIELD_W, FIELD_H, TANK, BULLET, TOTAL_ENEMIES, BASE_FALL_TIME } from "./game.js?v=0.15.0";
-import { tankSprite, eagleSprite } from "./sprites.js?v=0.15.0";
+import { TILE, GRID, ROWS, EAGLE } from "./levels.js?v=0.16.0";
+import { FIELD_W, FIELD_H, TANK, BULLET, TOTAL_ENEMIES, BASE_FALL_TIME } from "./game.js?v=0.16.0";
+import { tankSprite, eagleSprite } from "./sprites.js?v=0.16.0";
 
 const OX = 16;
 const OY = 16;
@@ -174,17 +174,20 @@ function drawHud(ctx, game, muted) {
   for (const type of ["basic", "fast", "armor"]) {
     for (let i = 0; i < (counts[type] || 0); i++) order.push(type);
   }
-  for (let i = 0; i < order.length; i++) {
-    ctx.drawImage(icons[order[i]], 227 + (i % 2) * 12, hy + 22 + Math.floor(i / 2) * 11, 10, 10);
+  const shown = order.slice(0, 20);
+  for (let i = 0; i < shown.length; i++) {
+    ctx.drawImage(icons[shown[i]], 227 + (i % 2) * 12, hy + 22 + Math.floor(i / 2) * 11, 10, 10);
   }
+  if (order.length > shown.length) text(ctx, `+${order.length - shown.length}`, 227, hy + 22 + 10 * 11, C.hud);
   ctx.drawImage(tankSprite("player", 0, 0, 0), 228, hy + 144, 8, 8);
   text(ctx, `x${Math.max(0, game.lives)}`, 239, hy + 148);
   if (game.ally) {
     ctx.drawImage(tankSprite("ally", 0, 0, 0), 228, hy + 155, 8, 8);
     text(ctx, `x${Math.max(0, game.lives2)}`, 239, hy + 159);
   }
+  const total = game.stageEnemyTotal ?? TOTAL_ENEMIES;
   text(ctx, `ST ${game.stage + 1}`, 230, hy + 174);
-  text(ctx, `${TOTAL_ENEMIES - remaining}/${TOTAL_ENEMIES}`, 230, hy + 184);
+  text(ctx, `${total - remaining}/${total}`, 230, hy + 184);
   text(ctx, muted ? "M:OFF" : "M:ON", 230, hy + 204);
 }
 

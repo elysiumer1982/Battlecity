@@ -29,8 +29,8 @@ Tokens are random 32 bytes, stored as SHA-256 hashes in `bc_tokens`, and expire 
 | POST | `/scores` | yes | `{"score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign"}` | `201 {"id":1,"rank":1,"username":"..."}` |
 | GET | `/scores` | no | `?limit=10` (1-50), optional `&username=<login>` | `200 {"scores":[{"username":"...","score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign","created_at":"...","rank":1}],"username":null}` |
 | POST | `/maps/survival` | no | `{"theme":"...","difficulty":1}` (both optional) | `200 {"ok":true,"rows":["...17 rows..."],"meta":{"source":"ai|fallback","provider":"gemini","model":"...","theme":"...","seed":123,"attempts":1,"stats":{...}}}` |
-| GET | `/maps/custom` | optional | `?limit=24` (1-50) or `?id=1`; Bearer token adds `mine` | `200 {"maps":[{"id":1,"title":"...","author":"...","rows":["...17 rows..."],"bonusRates":{"star":12,"helmet":3,"clock":3,"grenade":3,"shovel":3,"life":3,"frost":3,"melt":3},"mine":false,"created_at":"..."}]}` or `200 {"map":{...}}`; unknown id `404` |
-| POST | `/maps/custom` | optional | `{"title":"My map","author":"guest","rows":["...17 rows..."],"bonusRates":{"star":12,...}}` (`bonusRates` optional) | `201 {"ok":true,"map":{"id":2,"title":"...","author":"...","rows":[...],"bonusRates":{...},"mine":true,"created_at":"..."}}` |
+| GET | `/maps/custom` | optional | `?limit=24` (1-50) or `?id=1`; Bearer token adds `mine` | `200 {"maps":[{"id":1,"title":"...","author":"...","rows":["...17 rows..."],"bonusRates":{"star":12,"helmet":3,"clock":3,"grenade":3,"shovel":3,"life":3,"frost":3,"melt":3},"bonusSpawns":[[row,col],...],"bonusLifetime":24,"enemyCounts":{"basic":14,"fast":4,"armor":2},"mine":false,"created_at":"..."}]}` or `200 {"map":{...}}`; unknown id `404` |
+| POST | `/maps/custom` | optional | `{"title":"My map","author":"guest","rows":["...17 rows..."],"bonusRates":{...},"bonusSpawns":[[1,1]],"bonusLifetime":45,"enemyCounts":{"basic":3,"fast":2,"armor":1}}` (all settings optional) | `201 {"ok":true,"map":{"id":2,"title":"...","author":"...","rows":[...],"bonusRates":{...},"bonusSpawns":[[1,1]],"bonusLifetime":45,"enemyCounts":{"basic":3,"fast":2,"armor":1},"mine":true,"created_at":"..."}}` |
 | DELETE | `/maps/custom?id=2` (or JSON `{"id":2}`) | yes | owner only | `200 {"ok":true,"deleted":2}`; missing/revoked token `401`; not found or not owned `404` |
 
 ## Validation
@@ -80,6 +80,21 @@ killed enemy for all eight keys (`star`, `helmet`, `clock`, `grenade`, `shovel`,
 of the other seven bonuses (total 33). Custom games roll a bonus on every enemy kill using the
 map's rates; campaign and survival keep the classic every-third-enemy drops and weighted mix.
 
+`bonusSpawns` is an optional list of unique `[row,col]` pairs marking bonus spawn places on
+empty `.` or ice `I` tiles (never locked spawn tiles). When marked, custom drops spawn at those
+places in row-major rotation, skipping occupied/blocked places and falling back to the classic
+random free-tile placement when none are marked or none are available. Missing/null (and legacy
+rows) default to `[]` (always random).
+
+`bonusLifetime` is the optional number of seconds a bonus stays on the map before disappearing,
+an integer `1-600`; missing/null and legacy rows default to `24`.
+
+`enemyCounts` stores per-type enemy counts as integers `0-100` for `basic`, `fast`, and `armor`
+keys with a total of `1-100` enemies. Missing/null and legacy rows default to
+`{"basic":14,"fast":4,"armor":2}` (20 enemies, matching the classic stage-one mix). Custom games
+spawn exactly these counts shuffled per run, show the custom total in the HUD, and end in victory
+after every enemy is destroyed; campaign and survival keep their classic 20-enemy stages.
+
 Validation:
 
 - `rows`: exactly 17 strings of 13 characters from `. B S W T I E`
@@ -94,6 +109,14 @@ Validation:
 - `bonusRates` when supplied: a JSON object with all 8 bonus keys; each value an integer `0-100`;
   total across keys `<= 100`; lists, strings, non-integers, negative/>100 values, missing keys and
   totals above 100 return `422`
+- `bonusSpawns` when supplied: a JSON array of `[row,col]` integer pairs; unique, within the
+  17x13 map, and on empty `.` or ice `I` tiles (not on locked spawn/eagle tiles; brick, steel,
+  water and bush tiles are rejected); invalid entries or tiles return `422`
+- `bonusLifetime` when supplied: an integer `1-600` seconds; strings, non-integers and
+  out-of-range values return `422`
+- `enemyCounts` when supplied: a JSON object with all three keys `basic`, `fast`, `armor` as
+  integers `0-100` whose total is `1-100`; lists, strings, non-integers, negatives, missing keys
+  and totals outside `1-100` return `422`
 - uploads are rate limited to 20 per 10 minutes per IP (`429` when exceeded)
 - custom maps are community/unranked content: playing one does not submit a score
 

@@ -1,9 +1,23 @@
 // Map editor and community maps browser. Users paint a 17x13 map, validate it, upload it
 // to POST /api/maps/custom, and load/play maps uploaded by everyone.
-import { api, getToken, getUser } from "./api.js?v=0.15.0";
-import { APP_VERSION } from "./version.js?v=0.15.0";
-import { GRID, ROWS, EAGLE, ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN, LEVELS } from "./levels.js?v=0.15.0";
-import { DEFAULT_BONUS_RATES, POWER_TYPES, normalizeBonusRates } from "./game.js?v=0.15.0";
+import { api, getToken, getUser } from "./api.js?v=0.16.0";
+import { APP_VERSION } from "./version.js?v=0.16.0";
+import { GRID, ROWS, EAGLE, ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN, LEVELS } from "./levels.js?v=0.16.0";
+import {
+  BONUS_LIFETIME_DEFAULT,
+  BONUS_LIFETIME_MAX,
+  BONUS_LIFETIME_MIN,
+  DEFAULT_BONUS_RATES,
+  DEFAULT_ENEMY_COUNTS,
+  ENEMY_COUNT_MAX_TOTAL,
+  ENEMY_COUNT_MIN_TOTAL,
+  ENEMY_TYPES,
+  POWER_TYPES,
+  normalizeBonusLifetime,
+  normalizeBonusRates,
+  normalizeBonusSpawns,
+  normalizeEnemyCounts,
+} from "./game.js?v=0.16.0";
 
 const $ = (id) => document.getElementById(id);
 const ALLOWED = /^[.BSWTIE]+$/;
@@ -26,6 +40,41 @@ let paintPointer = null;
 let gridBuilt = false;
 let communitySeq = 0;
 const bonusRateInputs = {};
+const bonusSpawns = new Set();
+const strokeVisited = new Set();
+
+function spawnKey(r, c) {
+  return `${r},${c}`;
+}
+
+function updateBonusStatus() {
+  const status = $("editor-bonus-status");
+  if (!status) return;
+  const life = readBonusLifetime();
+  const lifeInput = $("editor-bonus-lifetime");
+  if (lifeInput) {
+    lifeInput.classList.toggle("invalid", Boolean(life.error));
+    lifeInput.setAttribute("aria-invalid", life.error ? "true" : "false");
+  }
+  const { total, invalid } = readBonusRates();
+  if (invalid) {
+    status.textContent = invalid;
+    status.classList.add("error");
+    return;
+  }
+  if (total > 100) {
+    status.textContent = `Total ${total}% exceeds 100% by ${total - 100}%`;
+    status.classList.add("error");
+    return;
+  }
+  if (life.error) {
+    status.textContent = life.error;
+    status.classList.add("error");
+    return;
+  }
+  status.classList.remove("error");
+  status.textContent = `Total ${total}% drop · ${100 - total}% no drop`;
+}
 
 function setBonusRates(raw) {
   const rates = normalizeBonusRates(raw);
@@ -55,24 +104,6 @@ function readBonusRates() {
   return { rates, total, invalid };
 }
 
-function updateBonusStatus() {
-  const status = $("editor-bonus-status");
-  if (!status) return;
-  const { total, invalid } = readBonusRates();
-  if (invalid) {
-    status.textContent = invalid;
-    status.classList.add("error");
-    return;
-  }
-  if (total > 100) {
-    status.textContent = `Total ${total}% exceeds 100% by ${total - 100}%`;
-    status.classList.add("error");
-    return;
-  }
-  status.classList.remove("error");
-  status.textContent = `Total ${total}% drop · ${100 - total}% no drop`;
-}
-
 function currentBonusRates() {
   const { rates, total, invalid } = readBonusRates();
   if (invalid) {
@@ -86,6 +117,130 @@ function currentBonusRates() {
   return { ...rates };
 }
 
+function setBonusLifetime(raw) {
+  const input = $("editor-bonus-lifetime");
+  if (input) input.value = String(normalizeBonusLifetime(raw));
+  updateBonusStatus();
+}
+
+function readBonusLifetime() {
+  const input = $("editor-bonus-lifetime");
+  const raw = String(input?.value ?? "").trim();
+  const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isInteger(n) || n < BONUS_LIFETIME_MIN || n > BONUS_LIFETIME_MAX) {
+    return { value: null, error: `Bonus lifetime must be a whole number ${BONUS_LIFETIME_MIN}-${BONUS_LIFETIME_MAX} seconds` };
+  }
+  return { value: n, error: null };
+}
+
+function currentBonusLifetime() {
+  const { value, error } = readBonusLifetime();
+  if (error) {
+    showMsg(error, "error");
+    return null;
+  }
+  return value;
+}
+
+function bonusSpawnsList() {
+  return Array.from(bonusSpawns, (key) => key.split(",").map(Number))
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
+
+function updateBonusSpawnCount() {
+  const el = $("editor-bonus-spawn-count");
+  if (el) el.textContent = `Spawn tiles: ${bonusSpawns.size}${bonusSpawns.size ? "" : " (random)"}`;
+  const clear = $("editor-spawns-clear");
+  if (clear) clear.disabled = bonusSpawns.size === 0;
+}
+
+function refreshBonusSpawnCells() {
+  if (!gridBuilt) return;
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < GRID; c++) updateCell(r, c);
+}
+
+function setBonusSpawns(raw) {
+  bonusSpawns.clear();
+  for (const [r, c] of normalizeBonusSpawns(raw)) bonusSpawns.add(spawnKey(r, c));
+  refreshBonusSpawnCells();
+  updateBonusSpawnCount();
+}
+
+function setEnemyCounts(raw) {
+  const counts = normalizeEnemyCounts(raw);
+  for (const type of ENEMY_TYPES) {
+    const input = $(`editor-enemy-${type}`);
+    if (input) input.value = String(counts[type]);
+  }
+  updateEnemyStatus();
+}
+
+function readEnemyCounts() {
+  const counts = {};
+  let total = 0;
+  let invalid = null;
+  for (const type of ENEMY_TYPES) {
+    const input = $(`editor-enemy-${type}`);
+    const raw = String(input?.value ?? "").trim();
+    const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+    if (!Number.isInteger(n) || n < 0 || n > ENEMY_COUNT_MAX_TOTAL) {
+      if (!invalid) invalid = `${type.toUpperCase()} enemies must be a whole number 0-${ENEMY_COUNT_MAX_TOTAL}`;
+      counts[type] = 0;
+    } else {
+      counts[type] = n;
+      total += n;
+    }
+  }
+  if (!invalid && (total < ENEMY_COUNT_MIN_TOTAL || total > ENEMY_COUNT_MAX_TOTAL)) {
+    invalid = `Total enemies must be ${ENEMY_COUNT_MIN_TOTAL}-${ENEMY_COUNT_MAX_TOTAL}`;
+  }
+  return { counts, total, invalid };
+}
+
+function updateEnemyStatus() {
+  const status = $("editor-enemies-status");
+  if (!status) return;
+  const { counts, total, invalid } = readEnemyCounts();
+  if (invalid) {
+    status.textContent = invalid;
+    status.classList.add("error");
+    return;
+  }
+  status.classList.remove("error");
+  status.textContent = `Total enemies: ${total} (${counts.basic} basic, ${counts.fast} fast, ${counts.armor} armor)`;
+}
+
+function currentEnemyCounts() {
+  const { counts, invalid } = readEnemyCounts();
+  if (invalid) {
+    showMsg(`Enemies: ${invalid}`, "error");
+    return null;
+  }
+  return { ...counts };
+}
+
+function buildEnemyControls() {
+  for (const type of ENEMY_TYPES) {
+    const input = $(`editor-enemy-${type}`);
+    if (input) input.addEventListener("input", updateEnemyStatus);
+  }
+  $("editor-enemies-reset")?.addEventListener("click", () => {
+    setEnemyCounts(DEFAULT_ENEMY_COUNTS);
+    showMsg("Enemies reset to defaults", "ok");
+  });
+  setEnemyCounts(DEFAULT_ENEMY_COUNTS);
+}
+
+function currentBonusSettings() {
+  const rates = currentBonusRates();
+  if (!rates) return null;
+  const lifetime = currentBonusLifetime();
+  if (lifetime === null) return null;
+  const enemyCounts = currentEnemyCounts();
+  if (!enemyCounts) return null;
+  return { bonusRates: rates, bonusSpawns: bonusSpawnsList(), bonusLifetime: lifetime, enemyCounts };
+}
+
 function buildBonusControls() {
   for (const type of POWER_TYPES) {
     const input = $(`editor-bonus-${type}`);
@@ -93,11 +248,21 @@ function buildBonusControls() {
     bonusRateInputs[type] = input;
     input.addEventListener("input", updateBonusStatus);
   }
+  $("editor-bonus-lifetime")?.addEventListener("input", updateBonusStatus);
   $("editor-bonus-reset")?.addEventListener("click", () => {
     setBonusRates(DEFAULT_BONUS_RATES);
-    showMsg("Bonus drop chances reset to defaults", "ok");
+    setBonusLifetime(BONUS_LIFETIME_DEFAULT);
+    showMsg("Bonus drop chances and lifetime reset to defaults", "ok");
+  });
+  $("editor-spawns-clear")?.addEventListener("click", () => {
+    bonusSpawns.clear();
+    refreshBonusSpawnCells();
+    updateBonusSpawnCount();
+    showMsg("Bonus spawn tiles cleared — drops use random free tiles", "ok");
   });
   setBonusRates(DEFAULT_BONUS_RATES);
+  setBonusLifetime(BONUS_LIFETIME_DEFAULT);
+  updateBonusSpawnCount();
 }
 
 function emptyMap() {
@@ -121,6 +286,8 @@ function setMap(inputRows) {
     const [r, c] = key.split(",").map(Number);
     rows[r][c] = ".";
   }
+  bonusSpawns.clear();
+  updateBonusSpawnCount();
   if (gridBuilt) {
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < GRID; c++) updateCell(r, c);
   }
@@ -142,9 +309,11 @@ function updateCell(r, c) {
     el.textContent = spawn.marker;
     el.setAttribute("aria-label", `row ${r + 1} col ${c + 1}, ${spawn.name}, locked empty`);
   } else {
+    const hasSpawn = bonusSpawns.has(spawnKey(r, c));
     el.className = ch === "." ? "tile" : `tile t-${ch}`;
+    if (hasSpawn) el.classList.add("has-bonus-spawn");
     el.textContent = "";
-    el.setAttribute("aria-label", `row ${r + 1} col ${c + 1}, ${TILE_NAMES[ch] || ch}`);
+    el.setAttribute("aria-label", `row ${r + 1} col ${c + 1}, ${TILE_NAMES[ch] || ch}${hasSpawn ? ", bonus spawn place" : ""}`);
   }
 }
 
@@ -174,11 +343,12 @@ function buildGrid() {
     e.preventDefault();
     const r = Number(el.dataset.r), c = Number(el.dataset.c);
     if (e.button === 2) {
-      paintCell(r, c, ".");
+      eraseCell(r, c);
       return;
     }
     painting = true;
     paintPointer = e.pointerId;
+    strokeVisited.clear();
     paintCell(r, c, brush);
     try { gridEl.setPointerCapture(e.pointerId); } catch {}
   });
@@ -195,20 +365,47 @@ function buildGrid() {
       if (e.pointerId !== paintPointer) return;
       painting = false;
       paintPointer = null;
+      strokeVisited.clear();
     });
   }
   gridEl.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
 function paintCell(r, c, ch) {
-  if (!rows.length || isLocked(r, c) || !TILE_NAMES[ch] || ch === "E") return;
+  if (!rows.length || isLocked(r, c)) return;
+  if (ch === "@") {
+    const key = spawnKey(r, c);
+    if (strokeVisited.has(key)) return;
+    strokeVisited.add(key);
+    if (rows[r][c] !== "." && rows[r][c] !== "I") return;
+    if (bonusSpawns.has(key)) bonusSpawns.delete(key);
+    else bonusSpawns.add(key);
+    updateCell(r, c);
+    updateBonusSpawnCount();
+    return;
+  }
+  if (!TILE_NAMES[ch] || ch === "E") return;
   if (rows[r][c] === ch) return;
   rows[r][c] = ch;
+  if (ch !== "." && ch !== "I") bonusSpawns.delete(spawnKey(r, c));
   updateCell(r, c);
+  updateBonusSpawnCount();
+}
+
+function eraseCell(r, c) {
+  if (!rows.length || isLocked(r, c)) return;
+  const key = spawnKey(r, c);
+  if (bonusSpawns.has(key)) {
+    bonusSpawns.delete(key);
+    updateCell(r, c);
+    updateBonusSpawnCount();
+    return;
+  }
+  paintCell(r, c, ".");
 }
 
 function setBrush(ch) {
-  if (!TILE_NAMES[ch] || ch === "E") return;
+  if (ch !== "@" && (!TILE_NAMES[ch] || ch === "E")) return;
   brush = ch;
   document.querySelectorAll("#editor-palette [data-paint]").forEach((btn) => {
     btn.classList.toggle("selected", btn.dataset.paint === ch);
@@ -304,15 +501,23 @@ async function uploadMap() {
   const strings = rowsToStrings();
   const errors = validateRows(strings);
   if (errors.length) { showMsg(`Can't upload: ${errors[0]}`, "error"); return; }
-  const rates = currentBonusRates();
-  if (!rates) return;
+  const settings = currentBonusSettings();
+  if (!settings) return;
   const btn = $("editor-upload");
   if (btn) btn.disabled = true;
   showMsg("Uploading…");
   try {
     const res = await api("maps/custom", {
       method: "POST",
-      body: { title, author: ($("editor-author")?.value || "").trim(), rows: strings, bonusRates: rates },
+      body: {
+        title,
+        author: ($("editor-author")?.value || "").trim(),
+        rows: strings,
+        bonusRates: settings.bonusRates,
+        bonusSpawns: settings.bonusSpawns,
+        bonusLifetime: settings.bonusLifetime,
+        enemyCounts: settings.enemyCounts,
+      },
     });
     showMsg(`Uploaded "${res.map.title}" by ${res.map.author} — now in Community Maps`, "ok");
     await loadCommunity();
@@ -327,9 +532,9 @@ function playDraft(players) {
   const strings = rowsToStrings();
   const errors = validateRows(strings);
   if (errors.length) { showMsg(`Can't play: ${errors[0]}`, "error"); return; }
-  const rates = currentBonusRates();
-  if (!rates) return;
-  if (onPlayRef) onPlayRef(strings, players, rates);
+  const settings = currentBonusSettings();
+  if (!settings) return;
+  if (onPlayRef) onPlayRef(strings, players, settings);
 }
 
 async function loadCommunity() {
@@ -372,17 +577,25 @@ async function loadCommunity() {
       loadBtn.addEventListener("click", () => {
         setMap(map.rows);
         setBonusRates(map.bonusRates);
+        setBonusLifetime(map.bonusLifetime);
+        setBonusSpawns(map.bonusSpawns);
+        setEnemyCounts(map.enemyCounts);
         const titleInput = $("editor-title");
         const authorInput = $("editor-author");
         if (titleInput) titleInput.value = map.title || "";
         if (authorInput && !authorInput.disabled) authorInput.value = map.author || "";
-        showMsg(`Loaded "${map.title}" into the editor with its bonus drop chances`, "ok");
+        showMsg(`Loaded "${map.title}" into the editor with its bonus settings`, "ok");
       });
       playBtn.addEventListener("click", () => {
         const mapRows = Array.isArray(map.rows) ? map.rows : [];
         const errors = validateRows(mapRows);
         if (errors.length) { showMsg(`Stored map failed validation: ${errors[0]}`, "error"); return; }
-        if (onPlayRef) onPlayRef(mapRows, "solo", normalizeBonusRates(map.bonusRates));
+        if (onPlayRef) onPlayRef(mapRows, "solo", {
+          bonusRates: normalizeBonusRates(map.bonusRates),
+          bonusSpawns: normalizeBonusSpawns(map.bonusSpawns),
+          bonusLifetime: normalizeBonusLifetime(map.bonusLifetime),
+          enemyCounts: normalizeEnemyCounts(map.enemyCounts),
+        });
       });
       btns.append(loadBtn, playBtn);
       if (map.mine === true) {
@@ -458,6 +671,7 @@ export function initEditor({ menu, onPlay } = {}) {
   menuRef = menu;
   onPlayRef = onPlay;
   buildGrid();
+  buildEnemyControls();
   buildBonusControls();
   document.querySelectorAll("#editor-palette [data-paint]").forEach((btn) => {
     btn.addEventListener("click", () => {

@@ -3,7 +3,8 @@ declare(strict_types=1);
 
 // User-uploaded custom BattleCity maps (map editor). Rows are validated strictly before
 // storage; uploads are rate limited per IP. Storage lives in bc_custom_maps (migration 005,
-// with per-map bonus_rates added by migration 006).
+// per-map bonus_rates added by migration 006, bonus_spawns/bonus_lifetime by migration 007,
+// enemy_counts by migration 008).
 
 const CUSTOM_MAP_ROWS = 17;
 const CUSTOM_MAP_COLS = 13;
@@ -13,6 +14,11 @@ const CUSTOM_MAP_SPAWNS = [[0, 0], [0, 6], [0, 12], [16, 3], [16, 9]];
 const CUSTOM_MAP_TITLE_MAX = 40;
 const CUSTOM_MAP_AUTHOR_MAX = 20;
 const CUSTOM_MAP_BONUS_TYPES = ['star', 'helmet', 'clock', 'grenade', 'shovel', 'life', 'frost', 'melt'];
+const CUSTOM_MAP_BONUS_LIFETIME_DEFAULT = 24;
+const CUSTOM_MAP_BONUS_LIFETIME_MIN = 1;
+const CUSTOM_MAP_BONUS_LIFETIME_MAX = 600;
+const CUSTOM_MAP_ENEMY_TYPES = ['basic', 'fast', 'armor'];
+const CUSTOM_MAP_ENEMY_COUNT_MAX_TOTAL = 100;
 
 function custom_map_default_bonus_rates(): array
 {
@@ -72,6 +78,213 @@ function custom_map_parse_bonus_rates($raw): array
         return ['valid' => false, 'rates' => null, 'error' => 'bonusRates total must be 100 or less'];
     }
     return ['valid' => true, 'rates' => $rates, 'error' => null];
+}
+
+function custom_map_default_bonus_lifetime(): int
+{
+    return CUSTOM_MAP_BONUS_LIFETIME_DEFAULT;
+}
+
+/** Coerces a stored bonus lifetime (seconds) into the safe 1-600 range, defaulting to 24. */
+function custom_map_normalize_bonus_lifetime($raw): int
+{
+    if (is_int($raw) || is_float($raw) || (is_string($raw) && $raw !== '')) {
+        if (is_numeric($raw)) {
+            $n = (float)$raw;
+            if (is_finite($n) && floor($n) === $n) {
+                $n = (int)$n;
+                if ($n >= CUSTOM_MAP_BONUS_LIFETIME_MIN && $n <= CUSTOM_MAP_BONUS_LIFETIME_MAX) {
+                    return $n;
+                }
+            }
+        }
+    }
+    return CUSTOM_MAP_BONUS_LIFETIME_DEFAULT;
+}
+
+/**
+ * Strict upload validation for bonusLifetime: null/omitted -> default 24 seconds; otherwise
+ * an integer number of seconds from 1 to 600.
+ */
+function custom_map_parse_bonus_lifetime($raw): array
+{
+    if ($raw === null) {
+        return ['valid' => true, 'value' => CUSTOM_MAP_BONUS_LIFETIME_DEFAULT, 'error' => null];
+    }
+    if (!is_int($raw) && !(is_float($raw) && floor($raw) === $raw)) {
+        return ['valid' => false, 'value' => null, 'error' => 'bonusLifetime must be an integer 1-600'];
+    }
+    $n = (int)$raw;
+    if ($n < CUSTOM_MAP_BONUS_LIFETIME_MIN || $n > CUSTOM_MAP_BONUS_LIFETIME_MAX) {
+        return ['valid' => false, 'value' => null, 'error' => 'bonusLifetime must be an integer 1-600'];
+    }
+    return ['valid' => true, 'value' => $n, 'error' => null];
+}
+
+function custom_map_default_enemy_counts(): array
+{
+    return ['basic' => 14, 'fast' => 4, 'armor' => 2];
+}
+
+/** Coerces stored enemy_counts JSON (or null/legacy maps) into safe basic/fast/armor counts. */
+function custom_map_normalize_enemy_counts($raw): array
+{
+    if (is_string($raw) && $raw !== '') {
+        $decoded = json_decode($raw, true);
+        $raw = is_array($decoded) ? $decoded : null;
+    }
+    if (!is_array($raw)) {
+        return custom_map_default_enemy_counts();
+    }
+    $out = [];
+    $total = 0;
+    foreach (CUSTOM_MAP_ENEMY_TYPES as $type) {
+        $v = $raw[$type] ?? 0;
+        $n = is_int($v) || is_float($v) ? (int)round(max(0, min(CUSTOM_MAP_ENEMY_COUNT_MAX_TOTAL, (float)$v))) : 0;
+        $out[$type] = $n;
+        $total += $n;
+    }
+    if ($total < 1 || $total > CUSTOM_MAP_ENEMY_COUNT_MAX_TOTAL) {
+        return custom_map_default_enemy_counts();
+    }
+    return $out;
+}
+
+/**
+ * Strict upload validation for enemyCounts: null/omitted -> classic defaults (14 basic,
+ * 4 fast, 2 armor); otherwise an object with all three keys as integers 0-100 whose total
+ * is 1-100 enemies.
+ */
+function custom_map_parse_enemy_counts($raw): array
+{
+    if ($raw === null) {
+        return ['valid' => true, 'counts' => custom_map_default_enemy_counts(), 'error' => null];
+    }
+    if (!is_array($raw)) {
+        return ['valid' => false, 'counts' => null, 'error' => 'enemyCounts must be an object with basic, fast and armor counts'];
+    }
+    $counts = [];
+    $total = 0;
+    foreach (CUSTOM_MAP_ENEMY_TYPES as $type) {
+        if (!array_key_exists($type, $raw)) {
+            return ['valid' => false, 'counts' => null, 'error' => "enemyCounts.$type is required"];
+        }
+        $v = $raw[$type];
+        if (!is_int($v) && !(is_float($v) && floor($v) === $v)) {
+            return ['valid' => false, 'counts' => null, 'error' => "enemyCounts.$type must be an integer 0-100"];
+        }
+        $v = (int)$v;
+        if ($v < 0 || $v > CUSTOM_MAP_ENEMY_COUNT_MAX_TOTAL) {
+            return ['valid' => false, 'counts' => null, 'error' => "enemyCounts.$type must be 0-100"];
+        }
+        $counts[$type] = $v;
+        $total += $v;
+    }
+    if ($total < 1 || $total > CUSTOM_MAP_ENEMY_COUNT_MAX_TOTAL) {
+        return ['valid' => false, 'counts' => null, 'error' => 'enemyCounts total must be 1-100'];
+    }
+    return ['valid' => true, 'counts' => $counts, 'error' => null];
+}
+
+function custom_map_is_list(array $value): bool
+{
+    $i = 0;
+    foreach ($value as $k => $_) {
+        if ($k !== $i++) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/** Coerces stored bonus_spawns JSON (or null/legacy maps) into sorted [row,col] pairs. */
+function custom_map_normalize_bonus_spawns($raw): array
+{
+    if (is_string($raw) && $raw !== '') {
+        $decoded = json_decode($raw, true);
+        $raw = is_array($decoded) ? $decoded : null;
+    }
+    if (!is_array($raw)) {
+        return [];
+    }
+    $seen = [];
+    $spawns = [];
+    foreach ($raw as $entry) {
+        if (!is_array($entry) || count($entry) !== 2 || !array_key_exists(0, $entry) || !array_key_exists(1, $entry)) {
+            continue;
+        }
+        $r = $entry[0];
+        $c = $entry[1];
+        if (!is_int($r) && !(is_float($r) && floor($r) === $r)) continue;
+        if (!is_int($c) && !(is_float($c) && floor($c) === $c)) continue;
+        $r = (int)$r;
+        $c = (int)$c;
+        if ($r < 0 || $r >= CUSTOM_MAP_ROWS || $c < 0 || $c >= CUSTOM_MAP_COLS) continue;
+        $key = $r . ',' . $c;
+        if (isset($seen[$key])) continue;
+        $seen[$key] = true;
+        $spawns[] = [$r, $c];
+    }
+    usort($spawns, static fn(array $a, array $b): int => ($a[0] <=> $b[0]) ?: ($a[1] <=> $b[1]));
+    return $spawns;
+}
+
+/**
+ * Strict upload validation for bonusSpawns: null/omitted -> empty (random drops); otherwise
+ * a JSON array of unique [row,col] pairs on empty '.' or ice 'I' map tiles (never on locked
+ * spawn tiles). Returns ['valid' => bool, 'spawns' => ?array, 'error' => ?string].
+ */
+function custom_map_parse_bonus_spawns($raw, array $rows): array
+{
+    if ($raw === null) {
+        return ['valid' => true, 'spawns' => [], 'error' => null];
+    }
+    if (!is_array($raw) || !custom_map_is_list($raw)) {
+        return ['valid' => false, 'spawns' => null, 'error' => 'bonusSpawns must be an array of [row,col] pairs'];
+    }
+    if (count($raw) > CUSTOM_MAP_ROWS * CUSTOM_MAP_COLS) {
+        return ['valid' => false, 'spawns' => null, 'error' => 'bonusSpawns has too many entries'];
+    }
+    $grid = [];
+    foreach (array_values($rows) as $r => $row) {
+        $grid[$r] = str_split((string)$row);
+    }
+    $locked = [];
+    foreach (CUSTOM_MAP_SPAWNS as [$r, $c]) {
+        $locked[$r . ',' . $c] = true;
+    }
+    $seen = [];
+    $spawns = [];
+    foreach ($raw as $entry) {
+        if (!is_array($entry) || count($entry) !== 2 || !array_key_exists(0, $entry) || !array_key_exists(1, $entry)) {
+            return ['valid' => false, 'spawns' => null, 'error' => 'bonusSpawns entries must be [row,col] integer pairs'];
+        }
+        $r = $entry[0];
+        $c = $entry[1];
+        if ((!is_int($r) && !(is_float($r) && floor($r) === $r)) || (!is_int($c) && !(is_float($c) && floor($c) === $c))) {
+            return ['valid' => false, 'spawns' => null, 'error' => 'bonusSpawns entries must be [row,col] integer pairs'];
+        }
+        $r = (int)$r;
+        $c = (int)$c;
+        if ($r < 0 || $r >= CUSTOM_MAP_ROWS || $c < 0 || $c >= CUSTOM_MAP_COLS) {
+            return ['valid' => false, 'spawns' => null, 'error' => 'bonusSpawns entry out of bounds'];
+        }
+        $key = $r . ',' . $c;
+        if (isset($seen[$key])) {
+            return ['valid' => false, 'spawns' => null, 'error' => "bonusSpawns has duplicate cell row $r col $c"];
+        }
+        if (isset($locked[$key])) {
+            return ['valid' => false, 'spawns' => null, 'error' => "bonusSpawns cell row $r col $c is a locked spawn tile"];
+        }
+        $ch = $grid[$r][$c] ?? '';
+        if ($ch !== '.' && $ch !== 'I') {
+            return ['valid' => false, 'spawns' => null, 'error' => "bonusSpawns cell row $r col $c must be empty '.' or ice 'I'"];
+        }
+        $seen[$key] = true;
+        $spawns[] = [$r, $c];
+    }
+    usort($spawns, static fn(array $a, array $b): int => ($a[0] <=> $b[0]) ?: ($a[1] <=> $b[1]));
+    return ['valid' => true, 'spawns' => $spawns, 'error' => null];
 }
 
 /**
@@ -238,6 +451,9 @@ function custom_map_decode_row(array $row, int $viewerId = 0): array
         'author' => (string)($row['author'] ?? 'guest'),
         'rows' => array_values(array_map(static fn($r): string => (string)$r, is_array($rows) ? $rows : [])),
         'bonusRates' => custom_map_normalize_bonus_rates($row['bonus_rates'] ?? null),
+        'bonusSpawns' => custom_map_normalize_bonus_spawns($row['bonus_spawns'] ?? null),
+        'bonusLifetime' => custom_map_normalize_bonus_lifetime($row['bonus_lifetime'] ?? null),
+        'enemyCounts' => custom_map_normalize_enemy_counts($row['enemy_counts'] ?? null),
         'mine' => $viewerId > 0 && $ownerId === $viewerId,
         'created_at' => (string)($row['created_at'] ?? ''),
     ];
@@ -246,7 +462,7 @@ function custom_map_decode_row(array $row, int $viewerId = 0): array
 function custom_map_list(int $limit = 24, int $viewerId = 0): array
 {
     $limit = max(1, min(50, $limit));
-    $stmt = db()->prepare('SELECT id, user_id, title, author, map_rows, bonus_rates, created_at FROM bc_custom_maps ORDER BY id DESC LIMIT ?');
+    $stmt = db()->prepare('SELECT id, user_id, title, author, map_rows, bonus_rates, bonus_spawns, bonus_lifetime, enemy_counts, created_at FROM bc_custom_maps ORDER BY id DESC LIMIT ?');
     $stmt->bindValue(1, $limit, PDO::PARAM_INT);
     $stmt->execute();
     $maps = [];
@@ -258,7 +474,7 @@ function custom_map_list(int $limit = 24, int $viewerId = 0): array
 
 function custom_map_get(int $id, int $viewerId = 0): ?array
 {
-    $stmt = db()->prepare('SELECT id, user_id, title, author, map_rows, bonus_rates, created_at FROM bc_custom_maps WHERE id = ?');
+    $stmt = db()->prepare('SELECT id, user_id, title, author, map_rows, bonus_rates, bonus_spawns, bonus_lifetime, enemy_counts, created_at FROM bc_custom_maps WHERE id = ?');
     $stmt->execute([$id]);
     $row = $stmt->fetch();
     return is_array($row) ? custom_map_decode_row($row, $viewerId) : null;
@@ -304,20 +520,34 @@ function custom_map_create(array $in, ?array $user, string $ip): array
     if (!$bonusCheck['valid']) {
         return ['ok' => false, 'status' => 422, 'map' => null, 'error' => (string)$bonusCheck['error']];
     }
+    $lifetimeCheck = custom_map_parse_bonus_lifetime($in['bonusLifetime'] ?? null);
+    if (!$lifetimeCheck['valid']) {
+        return ['ok' => false, 'status' => 422, 'map' => null, 'error' => (string)$lifetimeCheck['error']];
+    }
+    $enemyCheck = custom_map_parse_enemy_counts($in['enemyCounts'] ?? null);
+    if (!$enemyCheck['valid']) {
+        return ['ok' => false, 'status' => 422, 'map' => null, 'error' => (string)$enemyCheck['error']];
+    }
     $rowsInput = $in['rows'] ?? null;
     $check = custom_map_validate($rowsInput);
     if (!$check['valid']) {
         return ['ok' => false, 'status' => 422, 'map' => null, 'error' => 'map invalid: ' . implode('; ', array_slice($check['errors'], 0, 4))];
     }
     $rows = array_values(array_map(static fn($r): string => (string)$r, $rowsInput));
+    $spawnsCheck = custom_map_parse_bonus_spawns($in['bonusSpawns'] ?? null, $rows);
+    if (!$spawnsCheck['valid']) {
+        return ['ok' => false, 'status' => 422, 'map' => null, 'error' => (string)$spawnsCheck['error']];
+    }
     $jsonRows = json_encode($rows, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     $jsonRates = json_encode($bonusCheck['rates'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    if ($jsonRows === false || $jsonRates === false) {
+    $jsonSpawns = json_encode($spawnsCheck['spawns'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $jsonEnemies = json_encode($enemyCheck['counts'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($jsonRows === false || $jsonRates === false || $jsonSpawns === false || $jsonEnemies === false) {
         return ['ok' => false, 'status' => 422, 'map' => null, 'error' => 'map could not be encoded'];
     }
     $userId = is_array($user) ? (int)$user['id'] : null;
-    $stmt = db()->prepare('INSERT INTO bc_custom_maps (user_id, author, title, map_rows, bonus_rates) VALUES (?, ?, ?, ?, ?)');
-    $stmt->execute([$userId, $author, $title, $jsonRows, $jsonRates]);
+    $stmt = db()->prepare('INSERT INTO bc_custom_maps (user_id, author, title, map_rows, bonus_rates, bonus_spawns, bonus_lifetime, enemy_counts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    $stmt->execute([$userId, $author, $title, $jsonRows, $jsonRates, $jsonSpawns, $lifetimeCheck['value'], $jsonEnemies]);
     $id = (int)db()->lastInsertId();
     $map = custom_map_get($id, $userId ?? 0);
     if ($map === null) {
