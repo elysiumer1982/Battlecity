@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BattleCity</title>
   <link rel="icon" href="favicon.ico" type="image/x-icon">
-  <link rel="stylesheet" href="css/style.css?v=0.18.0">
+  <link rel="stylesheet" href="css/style.css?v=0.18.1">
 </head>
 <body class="in-menu">
   <main>
@@ -85,104 +85,108 @@
       </header>
       <p class="editor-intro">Paint a 17&times;13 map with bricks, steel, water, bushes and ice. The eagle and spawn tiles are locked; upload it for everyone to play, or test-play your draft right away. Custom maps are unranked, can set their own bonus drop chances, bonus lifetime and enemy counts, and can mark optional bonus spawn places.</p>
       <div class="editor-layout">
-        <section class="editor-board-card">
-          <div id="editor-grid" role="grid" aria-label="Map tiles"></div>
-          <div class="editor-palette" id="editor-palette" role="toolbar" aria-label="Tile brush">
-            <button type="button" class="palette-btn selected" data-paint="."><i class="swatch sw-."></i>EMPTY</button>
-            <button type="button" class="palette-btn" data-paint="B"><i class="swatch sw-B"></i>BRICK</button>
-            <button type="button" class="palette-btn" data-paint="S"><i class="swatch sw-S"></i>STEEL</button>
-            <button type="button" class="palette-btn" data-paint="W"><i class="swatch sw-W"></i>WATER</button>
-            <button type="button" class="palette-btn" data-paint="T"><i class="swatch sw-T"></i>BUSH</button>
-            <button type="button" class="palette-btn" data-paint="I"><i class="swatch sw-I"></i>ICE</button>
-            <button type="button" class="palette-btn palette-spawn" id="editor-spawn-brush" data-paint="@"><i class="swatch sw-spawn">&#9733;</i>BONUS SPAWN</button>
-          </div>
-          <div class="editor-legend"><span><b>E</b> eagle (locked)</span><span><b>P</b> player spawn</span><span><b>A</b> ally spawn</span><span><b>X</b> enemy spawn</span><span><b>&#9733;</b> bonus spawn place</span><span>Drag to paint &middot; right-click erases</span></div>
-        </section>
-        <section class="editor-side">
-          <div class="editor-panel" id="editor-ai-panel">
-            <div class="editor-panel-head">
-              <h3>AI MAP GENERATOR</h3>
-              <span class="editor-ai-tag">AGENT</span>
+        <div class="editor-col editor-col-map">
+          <section class="editor-board-card">
+            <div id="editor-grid" role="grid" aria-label="Map tiles"></div>
+            <div class="editor-palette" id="editor-palette" role="toolbar" aria-label="Tile brush">
+              <button type="button" class="palette-btn selected" data-paint="."><i class="swatch sw-."></i>EMPTY</button>
+              <button type="button" class="palette-btn" data-paint="B"><i class="swatch sw-B"></i>BRICK</button>
+              <button type="button" class="palette-btn" data-paint="S"><i class="swatch sw-S"></i>STEEL</button>
+              <button type="button" class="palette-btn" data-paint="W"><i class="swatch sw-W"></i>WATER</button>
+              <button type="button" class="palette-btn" data-paint="T"><i class="swatch sw-T"></i>BUSH</button>
+              <button type="button" class="palette-btn" data-paint="I"><i class="swatch sw-I"></i>ICE</button>
+              <button type="button" class="palette-btn palette-spawn" id="editor-spawn-brush" data-paint="@"><i class="swatch sw-spawn">&#9733;</i>BONUS SPAWN</button>
             </div>
-            <p class="editor-bonus-help">Describe any map you want&mdash;terrain, shape, theme or landmarks. The AI generates a validated, workable map and loads it here; edit it freely and upload only if you want to keep it.</p>
-            <div id="editor-ai-log" class="editor-ai-log" aria-live="polite">
-              <div class="editor-ai-welcome">Example: "frozen lake with narrow bridges, a steel bunker near the eagle and busy brick corridors".</div>
+            <div class="editor-legend"><span><b>E</b> eagle (locked)</span><span><b>P</b> player spawn</span><span><b>A</b> ally spawn</span><span><b>X</b> enemy spawn</span><span><b>&#9733;</b> bonus spawn place</span><span>Drag to paint &middot; right-click erases</span></div>
+          </section>
+            <div class="editor-panel" id="editor-enemies-panel">
+              <div class="editor-panel-head">
+                <h3>ENEMIES</h3>
+                <button id="editor-enemies-reset" type="button">RESET DEFAULTS</button>
+              </div>
+              <p class="editor-bonus-help">Choose how many enemies of each type appear on this map (total 1-100). Custom maps end in victory after every enemy is destroyed.</p>
+              <div class="editor-enemy-grid" id="editor-enemy-grid">
+                <label class="editor-bonus-field">BASIC<input id="editor-enemy-basic" type="number" min="0" max="100" step="1" inputmode="numeric" value="14"></label>
+                <label class="editor-bonus-field">FAST<input id="editor-enemy-fast" type="number" min="0" max="100" step="1" inputmode="numeric" value="4"></label>
+                <label class="editor-bonus-field">ARMOR<input id="editor-enemy-armor" type="number" min="0" max="100" step="1" inputmode="numeric" value="2"></label>
+              </div>
+              <p id="editor-enemies-status" role="status">Total enemies: 20 (14 basic, 4 fast, 2 armor)</p>
             </div>
-            <div class="editor-ai-input-row">
-              <textarea id="editor-ai-prompt" rows="2" maxlength="500" placeholder="Describe your desired map&hellip;" aria-label="Describe desired map"></textarea>
-              <button id="editor-ai-generate" type="button" class="editor-primary">GENERATE MAP</button>
+            <div class="editor-panel" id="editor-bonus-panel">
+              <div class="editor-panel-head">
+                <h3>BONUS DROP CHANCES</h3>
+                <button id="editor-bonus-reset" type="button">RESET DEFAULTS</button>
+              </div>
+              <p class="editor-bonus-help">Percent chance for each bonus to drop per killed enemy on this map. The remaining percentage is no drop; the total must be 100% or less. Use the <b>&#9733; BONUS SPAWN</b> brush to mark optional spawn places on empty or ice tiles (right-click removes a mark); drops spawn there in order, or at random free tiles when none are marked.</p>
+              <div class="editor-bonus-grid" id="editor-bonus-grid">
+                <label class="editor-bonus-field">STAR %<input id="editor-bonus-star" data-bonus="star" type="number" min="0" max="100" step="1" inputmode="numeric" value="12"></label>
+                <label class="editor-bonus-field">HELMET %<input id="editor-bonus-helmet" data-bonus="helmet" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
+                <label class="editor-bonus-field">CLOCK %<input id="editor-bonus-clock" data-bonus="clock" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
+                <label class="editor-bonus-field">GRENADE %<input id="editor-bonus-grenade" data-bonus="grenade" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
+                <label class="editor-bonus-field">SHOVEL %<input id="editor-bonus-shovel" data-bonus="shovel" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
+                <label class="editor-bonus-field">LIFE %<input id="editor-bonus-life" data-bonus="life" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
+                <label class="editor-bonus-field">FROST %<input id="editor-bonus-frost" data-bonus="frost" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
+                <label class="editor-bonus-field">MELT %<input id="editor-bonus-melt" data-bonus="melt" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
+              </div>
+              <p id="editor-bonus-status" role="status"></p>
+              <label class="editor-field editor-lifetime">Bonus lifetime in seconds (1-600)
+                <input id="editor-bonus-lifetime" type="number" min="1" max="600" step="1" inputmode="numeric" value="24">
+              </label>
+              <div class="editor-spawn-row">
+                <span id="editor-bonus-spawn-count">Spawn tiles: 0 (random)</span>
+                <button id="editor-spawns-clear" type="button">CLEAR SPAWN TILES</button>
+              </div>
             </div>
-            <p id="editor-ai-status" role="status"></p>
-          </div>
-          <div class="editor-panel">
-            <h3>UPLOAD YOUR MAP</h3>
-            <label class="editor-field">Title
-              <input id="editor-title" maxlength="40" placeholder="My fortress" autocomplete="off">
-            </label>
-            <label class="editor-field">Author (guests only)
-              <input id="editor-author" maxlength="20" placeholder="guest" autocomplete="off">
-            </label>
-            <div class="editor-actions">
-              <button id="editor-upload" type="button" class="editor-primary">UPLOAD MAP</button>
-              <button id="editor-play-solo" type="button">PLAY SOLO</button>
-              <button id="editor-play-coop" type="button">PLAY CO-OP</button>
+        </div>
+        <div class="editor-col editor-col-ai">
+            <div class="editor-panel" id="editor-ai-panel">
+              <div class="editor-panel-head">
+                <h3>AI MAP GENERATOR</h3>
+                <span class="editor-ai-tag">AGENT</span>
+              </div>
+              <p class="editor-bonus-help">Describe any map you want&mdash;terrain, shape, theme or landmarks. The AI generates a validated, workable map and loads it here; edit it freely and upload only if you want to keep it.</p>
+              <div id="editor-ai-log" class="editor-ai-log" aria-live="polite">
+                <div class="editor-ai-welcome">Example: "frozen lake with narrow bridges, a steel bunker near the eagle and busy brick corridors".</div>
+              </div>
+              <div class="editor-ai-input-row">
+                <textarea id="editor-ai-prompt" rows="2" maxlength="500" placeholder="Describe your desired map&hellip;" aria-label="Describe desired map"></textarea>
+                <button id="editor-ai-generate" type="button" class="editor-primary">GENERATE MAP</button>
+              </div>
+              <p id="editor-ai-status" role="status"></p>
             </div>
-            <div class="editor-actions editor-actions-sub">
-              <button id="editor-template" type="button">LOAD TEMPLATE</button>
-              <button id="editor-clear" type="button">CLEAR</button>
+            <div class="editor-panel" id="editor-upload-panel">
+              <h3>UPLOAD YOUR MAP</h3>
+              <label class="editor-field">Title
+                <input id="editor-title" maxlength="40" placeholder="My fortress" autocomplete="off">
+              </label>
+              <label class="editor-field">Author (guests only)
+                <input id="editor-author" maxlength="20" placeholder="guest" autocomplete="off">
+              </label>
+              <div class="editor-actions">
+                <button id="editor-upload" type="button" class="editor-primary">UPLOAD MAP</button>
+                <button id="editor-play-solo" type="button">PLAY SOLO</button>
+                <button id="editor-play-coop" type="button">PLAY CO-OP</button>
+              </div>
+              <div class="editor-actions editor-actions-sub">
+                <button id="editor-template" type="button">LOAD TEMPLATE</button>
+                <button id="editor-clear" type="button">CLEAR</button>
+              </div>
+              <p id="editor-msg" role="status"></p>
             </div>
-            <p id="editor-msg" role="status"></p>
-          </div>
-          <div class="editor-panel" id="editor-enemies-panel">
-            <div class="editor-panel-head">
-              <h3>ENEMIES</h3>
-              <button id="editor-enemies-reset" type="button">RESET DEFAULTS</button>
+        </div>
+        <div class="editor-col editor-col-community">
+            <div class="editor-panel" id="editor-community-panel">
+              <div class="editor-panel-head">
+                <h3>COMMUNITY MAPS</h3>
+                <button id="editor-refresh" type="button">REFRESH</button>
+              </div>
+              <div id="editor-community">Loading...</div>
             </div>
-            <p class="editor-bonus-help">Choose how many enemies of each type appear on this map (total 1-100). Custom maps end in victory after every enemy is destroyed.</p>
-            <div class="editor-enemy-grid" id="editor-enemy-grid">
-              <label class="editor-bonus-field">BASIC<input id="editor-enemy-basic" type="number" min="0" max="100" step="1" inputmode="numeric" value="14"></label>
-              <label class="editor-bonus-field">FAST<input id="editor-enemy-fast" type="number" min="0" max="100" step="1" inputmode="numeric" value="4"></label>
-              <label class="editor-bonus-field">ARMOR<input id="editor-enemy-armor" type="number" min="0" max="100" step="1" inputmode="numeric" value="2"></label>
-            </div>
-            <p id="editor-enemies-status" role="status">Total enemies: 20 (14 basic, 4 fast, 2 armor)</p>
-          </div>
-          <div class="editor-panel" id="editor-bonus-panel">
-            <div class="editor-panel-head">
-              <h3>BONUS DROP CHANCES</h3>
-              <button id="editor-bonus-reset" type="button">RESET DEFAULTS</button>
-            </div>
-            <p class="editor-bonus-help">Percent chance for each bonus to drop per killed enemy on this map. The remaining percentage is no drop; the total must be 100% or less. Use the <b>&#9733; BONUS SPAWN</b> brush to mark optional spawn places on empty or ice tiles (right-click removes a mark); drops spawn there in order, or at random free tiles when none are marked.</p>
-            <div class="editor-bonus-grid" id="editor-bonus-grid">
-              <label class="editor-bonus-field">STAR %<input id="editor-bonus-star" data-bonus="star" type="number" min="0" max="100" step="1" inputmode="numeric" value="12"></label>
-              <label class="editor-bonus-field">HELMET %<input id="editor-bonus-helmet" data-bonus="helmet" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
-              <label class="editor-bonus-field">CLOCK %<input id="editor-bonus-clock" data-bonus="clock" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
-              <label class="editor-bonus-field">GRENADE %<input id="editor-bonus-grenade" data-bonus="grenade" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
-              <label class="editor-bonus-field">SHOVEL %<input id="editor-bonus-shovel" data-bonus="shovel" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
-              <label class="editor-bonus-field">LIFE %<input id="editor-bonus-life" data-bonus="life" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
-              <label class="editor-bonus-field">FROST %<input id="editor-bonus-frost" data-bonus="frost" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
-              <label class="editor-bonus-field">MELT %<input id="editor-bonus-melt" data-bonus="melt" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
-            </div>
-            <p id="editor-bonus-status" role="status"></p>
-            <label class="editor-field editor-lifetime">Bonus lifetime in seconds (1-600)
-              <input id="editor-bonus-lifetime" type="number" min="1" max="600" step="1" inputmode="numeric" value="24">
-            </label>
-            <div class="editor-spawn-row">
-              <span id="editor-bonus-spawn-count">Spawn tiles: 0 (random)</span>
-              <button id="editor-spawns-clear" type="button">CLEAR SPAWN TILES</button>
-            </div>
-          </div>
-          <div class="editor-panel">
-            <div class="editor-panel-head">
-              <h3>COMMUNITY MAPS</h3>
-              <button id="editor-refresh" type="button">REFRESH</button>
-            </div>
-            <div id="editor-community">Loading...</div>
-          </div>
-        </section>
+        </div>
       </div>
     </div>
   </div>
   <script src="config.js"></script>
-  <script type="module" src="js/main.js?v=0.18.0"></script>
+  <script type="module" src="js/main.js?v=0.18.1"></script>
 </body>
 </html>

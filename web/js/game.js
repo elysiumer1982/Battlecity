@@ -1,4 +1,4 @@
-import { TILE, GRID, ROWS, PLAYER_SPAWN, ALLY_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js?v=0.18.0";
+import { TILE, GRID, ROWS, PLAYER_SPAWN, ALLY_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js?v=0.18.1";
 
 export const FIELD_W = GRID * TILE;
 export const FIELD_H = ROWS * TILE;
