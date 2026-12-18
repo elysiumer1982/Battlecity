@@ -838,3 +838,12 @@ Validation
     and bonus spawn markers after loading the rows and summarizes them in the chat log.
   * Docs MAPS/API/HOSTING/README/PLAN updated; PHP fixtures + mock browser tests updated;
     version bumped to 0.18.0; live API/MCP/browser verification and APK after deploy.
+- M51: done. Reorganized map editor layout (v0.18.1):
+  * Community Maps panel moved to its own column directly right of AI Map Generator
+    (`editor-col-community`); Upload Your Map remains under AI Generator in the middle column.
+  * Enemies and Bonus Drop Chances panels moved below the map board in the map column
+    (`editor-col-map`), stacked full-board width.
+  * Editor shell widened to 1320px on desktop with a 3-column grid (`444px` board column +
+    two flexible side columns), 26px cells/3-column compact grid at 981-1180px, and single
+    column below 980px using CSS `display: contents` + order to keep mobile order map, AI,
+    upload, community, enemies, bonus. Version 0.18.1, layout CDP tests and APK verified.
