@@ -7,17 +7,33 @@ $ErrorActionPreference = 'Stop'
 $failures = 0
 
 function Call([string]$method, [string]$path, $body = $null, [string]$token = '') {
-  $args = @{ Method = $method; Uri = "$Base$path"; UseBasicParsing = $true; ContentType = 'application/json' }
+  $args = @{ Method = $method; Uri = "$Base$path"; UseBasicParsing = $true; ContentType = 'application/json'; DisableKeepAlive = $true; TimeoutSec = 30 }
   if ($null -ne $body) { $args.Body = ($body | ConvertTo-Json -Compress) }
   if ($token) { $args.Headers = @{ Authorization = "Bearer $token" } }
-  try {
-    $r = Invoke-WebRequest @args
-    return @{ status = [int]$r.StatusCode; body = ($r.Content | ConvertFrom-Json) }
-  } catch {
-    $resp = $_.Exception.Response
-    $reader = New-Object System.IO.StreamReader($resp.GetResponseStream())
-    $text = $reader.ReadToEnd()
-    return @{ status = [int]$resp.StatusCode; body = ($text | ConvertFrom-Json) }
+  for ($attempt = 1; $attempt -le 8; $attempt++) {
+    try {
+      $r = Invoke-WebRequest @args
+      $text = [string]$r.Content
+      if (-not $text) { throw 'empty response body' }
+      return @{ status = [int]$r.StatusCode; body = ($text | ConvertFrom-Json) }
+    } catch {
+      $resp = $_.Exception.Response
+      if ($null -ne $resp) {
+        $status = [int]$resp.StatusCode
+        $text = ''
+        try {
+          $reader = New-Object System.IO.StreamReader($resp.GetResponseStream())
+          $text = $reader.ReadToEnd()
+        } catch { $text = '' }
+        if ($status -ge 400) {
+          $parsed = $null
+          if ($text) { try { $parsed = ($text | ConvertFrom-Json) } catch { $parsed = $null } }
+          return @{ status = $status; body = $parsed }
+        }
+      }
+      if ($attempt -eq 8) { throw }
+      Start-Sleep -Milliseconds 500
+    }
   }
 }
 
