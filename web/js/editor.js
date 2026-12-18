@@ -1,8 +1,8 @@
 // Map editor and community maps browser. Users paint a 17x13 map, validate it, upload it
 // to POST /api/maps/custom, and load/play maps uploaded by everyone.
-import { api, getToken, getUser } from "./api.js?v=0.16.0";
-import { APP_VERSION } from "./version.js?v=0.16.0";
-import { GRID, ROWS, EAGLE, ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN, LEVELS } from "./levels.js?v=0.16.0";
+import { api, getToken, getUser } from "./api.js?v=0.16.1";
+import { APP_VERSION } from "./version.js?v=0.16.1";
+import { GRID, ROWS, EAGLE, ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN, LEVELS } from "./levels.js?v=0.16.1";
 import {
   BONUS_LIFETIME_DEFAULT,
   BONUS_LIFETIME_MAX,
@@ -17,7 +17,7 @@ import {
   normalizeBonusRates,
   normalizeBonusSpawns,
   normalizeEnemyCounts,
-} from "./game.js?v=0.16.0";
+} from "./game.js?v=0.16.1";
 
 const $ = (id) => document.getElementById(id);
 const ALLOWED = /^[.BSWTIE]+$/;

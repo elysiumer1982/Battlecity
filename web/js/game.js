@@ -1,4 +1,4 @@
-import { TILE, GRID, ROWS, PLAYER_SPAWN, ALLY_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js?v=0.16.0";
+import { TILE, GRID, ROWS, PLAYER_SPAWN, ALLY_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js?v=0.16.1";
 
 export const FIELD_W = GRID * TILE;
 export const FIELD_H = ROWS * TILE;
@@ -186,6 +186,21 @@ export class Game {
       a.pathTimer = 0;
     }
     return this.allyMode;
+  }
+
+  // Called whenever the tile grid changes (melt/frost/shovel/brick hits) so the ally
+  // immediately drops cached paths that may now cross water or newly opened walls.
+  resetAllyNavigation() {
+    const a = this.ally;
+    if (!a) return;
+    a.path = [];
+    a.stepCell = null;
+    a.goal = null;
+    a.goalKey = "";
+    a.pathTimer = 0;
+    a.stuck = 0;
+    a.think = 0;
+    a.dodgeTimer = 0;
   }
 
   emit(type, data = {}) {
@@ -471,10 +486,10 @@ export class Game {
       }
     }
 
-    // In defence, when stationary, turn the hull toward the most important target so the
-    // barrel is ready even if the enemy is not yet on the current movement axis.
-    if (this.allyMode === "defend" && !a.stepCell) {
-      const target = this.allyDefendTarget(a);
+    // When stationary, turn the hull toward the most important target so the barrel is
+    // ready even if the enemy is not yet on the current movement axis.
+    if (!a.stepCell) {
+      const target = this.allyMode === "defend" ? this.allyDefendTarget(a) : this.allyAttackAimTarget(a);
       if (target) {
         const aim = this.allyAimDir(a, target);
         if (aim !== null) a.dir = aim;
@@ -651,11 +666,12 @@ export class Game {
     const er = Math.round(target.y / TILE);
     const ec = Math.round(target.x / TILE);
     const dEagle = Math.abs(er - EAGLE.row) + Math.abs(ec - EAGLE.col);
-    const ar = Math.round(a.y / TILE);
-    const ac = Math.round(a.x / TILE);
-    const dAlly = Math.abs(er - ar) + Math.abs(ec - ac);
+    const start = a.stepCell ? { r: a.stepCell.r, c: a.stepCell.c } : { r: Math.round(a.y / TILE), c: Math.round(a.x / TILE) };
+    const dAlly = Math.abs(er - start.r) + Math.abs(ec - start.c);
     if (dEagle <= 6 || dAlly <= 4) {
-      return { r: er, c: ec, kind: "enemy" };
+      if ((start.r === er && start.c === ec) || this.allyPathFind(start, { r: er, c: ec }, true)) {
+        return { r: er, c: ec, kind: "enemy" };
+      }
     }
     return this.allyDefendStance(a, target);
   }
@@ -826,21 +842,28 @@ export class Game {
     if (this.allyMode === "defend") {
       return this.allyDefendGoal(a);
     }
+    const start = a.stepCell ? { r: a.stepCell.r, c: a.stepCell.c } : { r: Math.round(a.y / TILE), c: Math.round(a.x / TILE) };
+    const reachable = (r, c) => (start.r === r && start.c === c) || Boolean(this.allyPathFind(start, { r, c }, true));
     if (this.powerups.length > 0) {
-      let best = null;
-      let bestDist = Infinity;
-      const ar = Math.round(a.y / TILE);
-      const ac = Math.round(a.x / TILE);
-      for (const pu of this.powerups) {
-        const r = Math.round(pu.y / TILE);
-        const c = Math.round(pu.x / TILE);
-        const d = Math.abs(r - ar) + Math.abs(c - ac);
-        if (d < bestDist) { bestDist = d; best = { r, c, kind: "powerup" }; }
+      const options = this.powerups.map((pu) => {
+        const r = Math.round(pu.y / TILE), c = Math.round(pu.x / TILE);
+        return { r, c, d: Math.abs(r - start.r) + Math.abs(c - start.c) };
+      }).sort((x, y) => x.d - y.d);
+      for (const opt of options) {
+        if (reachable(opt.r, opt.c)) return { r: opt.r, c: opt.c, kind: "powerup" };
       }
-      if (best) return best;
     }
-    const enemy = this.closestEnemy(a);
-    if (enemy) return { r: Math.round(enemy.y / TILE), c: Math.round(enemy.x / TILE), kind: "enemy" };
+    const enemyOptions = [];
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const r = Math.round(e.y / TILE), c = Math.round(e.x / TILE);
+      enemyOptions.push({ r, c, d: Math.abs(r - start.r) + Math.abs(c - start.c), e });
+    }
+    enemyOptions.sort((x, y) => x.d - y.d);
+    for (const opt of enemyOptions) {
+      if (reachable(opt.r, opt.c)) return { r: opt.r, c: opt.c, kind: "enemy" };
+    }
+    if (enemyOptions.length) return this.allyAttackStance(a, enemyOptions[0].e);
     return this.allyGuardGoal(a);
   }
 
@@ -856,6 +879,73 @@ export class Game {
       }
     }
     return best;
+  }
+
+  // True when no steel/eagle/base-ring brick stops a shell between two cells (water,
+  // bushes and ordinary bricks do not stop the barrel; ordinary bricks can be broken).
+  allyLineOfFireClear(r, c, tr, tc) {
+    if (r === tr) {
+      const a = Math.min(c, tc), b = Math.max(c, tc);
+      for (let x = a + 1; x < b; x++) {
+        const ch = this.grid[r][x];
+        if (ch === "S" || ch === "E") return false;
+        if (ch === "B" && BASE_RING_SET.has(r * GRID + x)) return false;
+      }
+      return true;
+    }
+    if (c === tc) {
+      const a = Math.min(r, tr), b = Math.max(r, tr);
+      for (let y = a + 1; y < b; y++) {
+        const ch = this.grid[y][c];
+        if (ch === "S" || ch === "E") return false;
+        if (ch === "B" && BASE_RING_SET.has(y * GRID + c)) return false;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  allyAttackAimTarget(a) {
+    const ar = Math.round(a.y / TILE), ac = Math.round(a.x / TILE);
+    let aligned = null, alignedDist = Infinity;
+    let nearest = null, nearestDist = Infinity;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const er = Math.round(e.y / TILE), ec = Math.round(e.x / TILE);
+      const d = Math.abs(er - ar) + Math.abs(ec - ac);
+      if (d < nearestDist) { nearestDist = d; nearest = e; }
+      if (d < alignedDist && this.allyLineOfFireClear(ar, ac, er, ec)) {
+        alignedDist = d;
+        aligned = e;
+      }
+    }
+    return aligned || nearest;
+  }
+
+  // Fallback attack position when enemies are unreachable (for example across water after
+  // MELT): pick a reachable cell in the same row/column with a firing line to the target.
+  allyAttackStance(a, target) {
+    const start = a.stepCell ? { r: a.stepCell.r, c: a.stepCell.c } : { r: Math.round(a.y / TILE), c: Math.round(a.x / TILE) };
+    const tr = Math.round(target.y / TILE), tc = Math.round(target.x / TILE);
+    let best = null;
+    let bestScore = Infinity;
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < GRID; c++) {
+        if (!".TI".includes(this.grid[r][c])) continue;
+        if (r === tr && c === tc) continue;
+        if (r !== tr && c !== tc) continue;
+        if (!this.allyLineOfFireClear(r, c, tr, tc)) continue;
+        const sameCell = start.r === r && start.c === c;
+        const path = sameCell ? [] : this.allyPathFind(start, { r, c }, true);
+        if (!path) continue;
+        const score = path.length + Math.abs(r - EAGLE.row) * 0.15 + Math.abs(c - EAGLE.col) * 0.15;
+        if (score < bestScore) {
+          bestScore = score;
+          best = { r, c, kind: "stance" };
+        }
+      }
+    }
+    return best || this.allyGuardGoal(a);
   }
 
   linedUp(t, e) {
@@ -1154,13 +1244,16 @@ export class Game {
           // it until star 4, which passes through and destroys concrete too.
           if (ch === "T") {
             this.grid[r][c] = ".";
+            this.resetAllyNavigation();
             this.emit("hit", { x, y, material: "bush" });
           } else if (ch === "B") {
             this.grid[r][c] = ".";
+            this.resetAllyNavigation();
             this.emit("hit", { x, y, material: "brick" });
           } else if (ch === "S") {
             if (b.breakSteel) {
               this.grid[r][c] = ".";
+              this.resetAllyNavigation();
               this.emit("hit", { x, y, material: "steel", broke: true });
             } else {
               this.emit("hit", { x, y, material: "steel", broke: false });
@@ -1174,6 +1267,7 @@ export class Game {
         if (!SOLID_BULLET.has(ch)) continue;
         if (ch === "B") {
           this.grid[r][c] = ".";
+          this.resetAllyNavigation();
           this.emit("hit", { x, y, material: "brick" });
         } else if (ch === "S") {
           this.emit("hit", { x, y, material: "steel", broke: false });
@@ -1378,15 +1472,20 @@ export class Game {
 
   // FROST: every water tile on the stage becomes walkable, slippery ice.
   freezeWater() {
+    let changed = false;
     for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < GRID; c++) {
-        if (this.grid[r][c] === "W") this.grid[r][c] = "I";
+        if (this.grid[r][c] === "W") {
+          this.grid[r][c] = "I";
+          changed = true;
+        }
       }
     }
+    if (changed) this.resetAllyNavigation();
   }
 
-  // MELT: every ice tile becomes water. Any tank that was standing on melted ice
-  // (player, AI ally or enemy) falls in and is destroyed.
+  // MELT: every ice tile becomes water. Any tank touching a melted ice tile (including one
+  // straddling its edge) falls in and is destroyed, so no tank is left stuck overlapping water.
   meltIce() {
     const melted = new Set();
     for (let r = 0; r < ROWS; r++) {
@@ -1398,10 +1497,16 @@ export class Game {
       }
     }
     if (!melted.size) return;
+    this.resetAllyNavigation();
     const onMeltedIce = (t) => {
-      const c = Math.floor((t.x + TANK / 2) / TILE);
-      const r = Math.floor((t.y + TANK / 2) / TILE);
-      return c >= 0 && r >= 0 && c < GRID && r < ROWS && melted.has(r * GRID + c);
+      const c0 = Math.floor(t.x / TILE), c1 = Math.floor((t.x + TANK - 0.001) / TILE);
+      const r0 = Math.floor(t.y / TILE), r1 = Math.floor((t.y + TANK - 0.001) / TILE);
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          if (r >= 0 && c >= 0 && r < ROWS && c < GRID && melted.has(r * GRID + c)) return true;
+        }
+      }
+      return false;
     };
     for (const e of this.enemies.slice()) {
       if (e.alive && onMeltedIce(e)) this.killEnemy(e);
@@ -1418,6 +1523,7 @@ export class Game {
       this.shovelTiles.push({ r, c, orig });
       this.grid[r][c] = "S";
     }
+    this.resetAllyNavigation();
     this.shovelTimer = 15;
   }
 
@@ -1427,5 +1533,6 @@ export class Game {
     }
     this.shovelTiles = [];
     this.shovelTimer = 0;
+    this.resetAllyNavigation();
   }
 }
