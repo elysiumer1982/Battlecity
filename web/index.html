@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BattleCity</title>
   <link rel="icon" href="favicon.ico" type="image/x-icon">
-  <link rel="stylesheet" href="css/style.css?v=0.16.1">
+  <link rel="stylesheet" href="css/style.css?v=0.17.0">
 </head>
 <body class="in-menu">
   <main>
@@ -99,6 +99,21 @@
           <div class="editor-legend"><span><b>E</b> eagle (locked)</span><span><b>P</b> player spawn</span><span><b>A</b> ally spawn</span><span><b>X</b> enemy spawn</span><span><b>&#9733;</b> bonus spawn place</span><span>Drag to paint &middot; right-click erases</span></div>
         </section>
         <section class="editor-side">
+          <div class="editor-panel" id="editor-ai-panel">
+            <div class="editor-panel-head">
+              <h3>AI MAP GENERATOR</h3>
+              <span class="editor-ai-tag">AGENT</span>
+            </div>
+            <p class="editor-bonus-help">Describe any map you want&mdash;terrain, shape, theme or landmarks. The AI generates a validated, workable map and loads it here; edit it freely and upload only if you want to keep it.</p>
+            <div id="editor-ai-log" class="editor-ai-log" aria-live="polite">
+              <div class="editor-ai-welcome">Example: "frozen lake with narrow bridges, a steel bunker near the eagle and busy brick corridors".</div>
+            </div>
+            <div class="editor-ai-input-row">
+              <textarea id="editor-ai-prompt" rows="2" maxlength="500" placeholder="Describe your desired map&hellip;" aria-label="Describe desired map"></textarea>
+              <button id="editor-ai-generate" type="button" class="editor-primary">GENERATE MAP</button>
+            </div>
+            <p id="editor-ai-status" role="status"></p>
+          </div>
           <div class="editor-panel">
             <h3>UPLOAD YOUR MAP</h3>
             <label class="editor-field">Title
@@ -168,6 +183,6 @@
     </div>
   </div>
   <script src="config.js"></script>
-  <script type="module" src="js/main.js?v=0.16.1"></script>
+  <script type="module" src="js/main.js?v=0.17.0"></script>
 </body>
 </html>

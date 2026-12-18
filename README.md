@@ -10,7 +10,7 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.16.1`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.16.1.apk>
+- Direct APK (`v0.17.0`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.17.0.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). From `v0.5.0` on the APK is
 signed with a stable release key, so newer versions install straight over older ones. Builds up to
@@ -63,17 +63,24 @@ Choosing Campaign or Survival opens the second-level menu: **1 PLAYER**, **2 PLA
   when none are marked or all are blocked) and **enemy counts** per type (Basic 14, Fast 4,
   Armor 2 by default; total 1-100 enemies with exact type counts, shuffled per run). Signed-in
   users can **DELETE** their own community maps near LOAD/PLAY (guest maps cannot be deleted;
-  others' maps return 404). Invalid or disconnected maps are rejected with the reason; water counts
-  as passable during map validation because **Frost** turns it into walkable ice.
+  others' maps return 404). The **AI MAP GENERATOR** chat panel accepts any map description (1-500
+  chars), asks the shared `map_ai` provider failover for a validated map and loads it into the
+  editor with a suggested title (bonus/enemy settings reset to defaults); the user can then edit
+  the map and decides whether to upload it—nothing is saved automatically. Invalid model output is
+  repaired, retried with validator feedback, or replaced by a validated local fallback. Invalid or
+  disconnected maps are rejected with the reason; water counts as passable during map validation
+  because **Frost** turns it into walkable ice.
 - **HELP**: three pages — modes (Campaign/Survival descriptions), all eight power-ups (Star,
   Helmet, Clock, Grenade, Shovel, Life, Frost, Melt) and all three enemy tank types (Basic, Fast,
   Armor).
 - **OPTIONS**: sound on/off and vibration on/off (the vibration row shows `N/A` when the browser
   has no Vibration API). Both choices persist in `localStorage`.
 
-Survival map generation is documented in [`docs/MAPS.md`](docs/MAPS.md): the GLM prompt, strict
-validator, repair/fallback rules, `POST /api/maps/survival` and the map MCP endpoint
-`api/mcp.php` (`create_survival_map`, `validate_survival_map`, `get_map_prompt`).
+Map generation is documented in [`docs/MAPS.md`](docs/MAPS.md): survival map prompts, editor map
+AI prompt/long-term rules, strict validators, repair/fallback rules, `POST /api/maps/survival`,
+`POST /api/maps/custom/generate` and the map MCP endpoint `api/mcp.php`
+(`create_survival_map`, `validate_survival_map`, `get_map_prompt`, `create_editor_map`,
+`validate_editor_map`, `get_editor_map_prompt`).
 
 Audio: each stage opens with the bundled `web/audio/stage-start.mp3` jingle (plays once per
 stage, respects the sound on/off setting and pauses with Pause/Help/EXIT); shots, engines, impacts,
@@ -133,7 +140,7 @@ destroys opposing shells it meets without slowing down.
 Menu: `Up/Down` select, `Enter/Space` confirm, tap or click an item; in Help `Left/Right` flips
 pages, `Enter/Esc` or the on-screen **BACK** row (same yellow label + tank cursor as Options)
 returns to the previous screen; in Options `Enter` toggles the row. The main menu also shows
-the app version (`APP v0.16.1`) in the bottom-right corner of the canvas. The menu is the hub: the
+the app version (`APP v0.17.0`) in the bottom-right corner of the canvas. The menu is the hub: the
 sign-in form stays below the canvas on menu screens, **SCORES** opens the scoreboard with its
 search-by-login box (scores are not shown under the main menu itself), and **EDITOR** opens the
 community map editor overlay (BACK TO MENU / Escape while not typing returns to the menu). In a game those panels
@@ -172,7 +179,7 @@ Requirements: PHP 8.2+ with `pdo_mysql`, MySQL/MariaDB, and the local server scr
    powershell -ExecutionPolicy Bypass -File scripts\deploy-local.ps1 -Stop
    ```
 
-5. Run the API smoke test (41 checks: auth, tokens, score validation, leaderboard, login search, custom maps with bonusRates/spawns/lifetime/delete and enemyCounts, logout); also run `node scripts/check-version.mjs` when bumping a release so every ES-module import carries the cache-busting `?v=` version:
+5. Run the API smoke test (43 checks: auth, tokens, score validation, leaderboard, login search, custom maps with bonusRates/spawns/lifetime/delete and enemyCounts plus AI generation description validation, logout); also run `node scripts/check-version.mjs` when bumping a release so every ES-module import carries the cache-busting `?v=` version:
 
    ```
    powershell -ExecutionPolicy Bypass -File scripts\api-smoke.ps1
@@ -196,7 +203,7 @@ database and user, Apache with `.htaccess`/`mod_rewrite` (or Nginx equivalents) 
 The pipeline then, in order: uploads `web/*` and `api/*` over FTP atomically (`.new` → rename),
 generates `api/config.php` on the server from the env values, applies every `db/migrations/*.sql`
 through a temporary token-protected one-shot script (removed afterwards even on failure), verifies
-the SHA-256 of every public file, checks `/api/health`, runs the 41-check API smoke test and
+the SHA-256 of every public file, checks `/api/health`, runs the 43-check API smoke test and
 deletes the smoke-test users so the leaderboard starts empty.
 
 Existing users, scores and active sessions are moved with a second command
@@ -208,7 +215,7 @@ transaction and deletes both temporary scripts afterwards. Re-running is safe.
 Optional post-install hooks (need `GITHUB_TOKEN` in `deploy.env`):
 - `-UpdateApiBaseUrl` sets the repository variable `API_BASE_URL` to the new
   `<PUBLIC_URL>/api/`;
-- `-ReleaseTag v0.16.1` also creates that git tag on the current `main` commit, so GitHub Actions
+- `-ReleaseTag v0.17.0` also creates that git tag on the current `main` commit, so GitHub Actions
   publishes a release-signed APK that points at the new API (push `main` first).
 
 The full pipeline description, verification checklist and the maintenance rule for future

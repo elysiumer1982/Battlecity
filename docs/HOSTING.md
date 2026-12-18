@@ -67,8 +67,8 @@ Steps performed:
    executes their statements and returns the table list.
 6. Verifies `GET <PUBLIC_URL>/api/health` (`ok`, `db`) and compares SHA-256 of every public file
    (all web files except dotfiles such as `.htaccess`) with the local copy.
-7. Runs `scripts/api-smoke.ps1 -Base <PUBLIC_URL>/api/` (41 checks: auth, tokens, score
-   validation, leaderboard, login search, custom maps with bonusRates/spawns/lifetime/delete and enemyCounts, logout), then calls the temporary installer with `action=cleanup`
+7. Runs `scripts/api-smoke.ps1 -Base <PUBLIC_URL>/api/` (43 checks: auth, tokens, score
+   validation, leaderboard, login search, custom maps with bonusRates/spawns/lifetime/delete and enemyCounts, AI generation description validation, logout), then calls the temporary installer with `action=cleanup`
    which deletes `bc_users` rows with `username LIKE 'smoke\_%'` (cascades to their tokens/scores).
 8. Removes the temporary installer over FTP in `finally` (also on failure).
 9. Optional hooks: `-UpdateApiBaseUrl` PUTs the GitHub variable `API_BASE_URL`; `-ReleaseTag`
@@ -218,6 +218,11 @@ Whenever a feature changes what is deployed, update the pipeline and this docume
 - `GET <PUBLIC_URL>/api/health` → `{"ok":true,"db":true}`.
 - `GET <PUBLIC_URL>/api/config.php`, `/api/src/Db.php`, `/api/migrate.php` → 403/404.
 - `scripts/api-smoke.ps1 -Base <PUBLIC_URL>/api/` passes, leaderboard has no `smoke_*` rows.
+- Editor map AI generation (`api/src/EditorMaps.php`, `POST /api/maps/custom/generate`,
+  editor AI chat panel) uses the existing `map_ai` providers and `mcp.token`; no new config keys
+  or DB migrations are needed. Deploy `api/src/EditorMaps.php`, `api/index.php`, `api/mcp.php`
+  and the updated web client assets; verify `/api/maps/custom/generate` with a description and
+  check MCP `tools/list` includes the three editor tools.
 - Sign up / sign in on the site, save a score, leaderboard updates.
 - `POST <PUBLIC_URL>/api/maps/survival` returns valid rows (`meta.source` = `ai` with a configured
   `map_ai.key`, otherwise `fallback`); the MCP endpoint answers `initialize`/`tools/list` with the

@@ -1,13 +1,15 @@
 <?php
 declare(strict_types=1);
 
-// Stateless MCP (Streamable HTTP, JSON-RPC 2.0) endpoint exposing the BattleCity survival map
-// generator to AI agents. Auth: Authorization: Bearer <mcp.token> (or ?token= / X-Mcp-Token).
-// Tools: create_survival_map, validate_survival_map, get_map_prompt.
+// Stateless MCP (Streamable HTTP, JSON-RPC 2.0) endpoint exposing the BattleCity map
+// generators (survival and map-editor/custom maps) to AI agents. Auth: Authorization: Bearer
+// <mcp.token> (or ?token= / X-Mcp-Token). Tools: create_survival_map, validate_survival_map,
+// get_map_prompt, create_editor_map, validate_editor_map, get_editor_map_prompt.
 
 require_once __DIR__ . '/src/Db.php';
 require_once __DIR__ . '/src/Monitor.php';
 require_once __DIR__ . '/src/Maps.php';
+require_once __DIR__ . '/src/EditorMaps.php';
 
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Headers: Authorization, Content-Type, X-Mcp-Token');
@@ -91,6 +93,41 @@ function mcp_tools(): array
             'description' => 'Return the system/user prompt specification, theme list and output format used to ask the LLM for survival maps.',
             'inputSchema' => ['type' => 'object', 'properties' => [], 'additionalProperties' => false],
         ],
+        [
+            'name' => 'create_editor_map',
+            'description' => 'Generate a new, validated 17x13 custom map for the BattleCity map editor from a free-form description using the configured map_ai providers and return {title, rows, meta}. Invalid model output is repaired, retried with validator feedback, then replaced by a validated local fallback. Generation never saves/uploads the map.',
+            'inputSchema' => [
+                'type' => 'object',
+                'properties' => [
+                    'description' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 500, 'description' => 'Free-form description of the desired map (theme, terrain, shape, landmarks), 1-500 characters.'],
+                ],
+                'required' => ['description'],
+                'additionalProperties' => false,
+            ],
+        ],
+        [
+            'name' => 'validate_editor_map',
+            'description' => 'Validate a candidate 17x13 custom/editor map: allowed tiles, one eagle at row 16 col 6, empty enemy/ally/player spawn cells, every non-S/E tile reachable from all five spawns (water counts as passable via Frost), and eagle not completely sealed by steel.',
+            'inputSchema' => [
+                'type' => 'object',
+                'properties' => [
+                    'rows' => [
+                        'type' => 'array',
+                        'items' => ['type' => 'string'],
+                        'minItems' => 17,
+                        'maxItems' => 17,
+                        'description' => '17 row strings of 13 characters each. Legend: . empty, B brick, S steel, W water, T bush, I ice, E eagle.',
+                    ],
+                ],
+                'required' => ['rows'],
+                'additionalProperties' => false,
+            ],
+        ],
+        [
+            'name' => 'get_editor_map_prompt',
+            'description' => 'Return the system/user prompt specification, long-term rules, example and output format used to ask the LLM for map-editor custom maps.',
+            'inputSchema' => ['type' => 'object', 'properties' => [], 'additionalProperties' => false],
+        ],
     ];
 }
 
@@ -113,8 +150,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     header('Content-Type: application/json; charset=utf-8');
     $info = [
         'name' => 'battlecity-map-mcp',
-        'version' => '1.0.0',
-        'description' => 'BattleCity survival map generator MCP endpoint (Streamable HTTP, JSON-RPC 2.0).',
+        'version' => '1.1.0',
+        'description' => 'BattleCity map generator MCP endpoint (survival and map-editor custom maps; Streamable HTTP, JSON-RPC 2.0).',
         'endpoint' => (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http')
             . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
             . (parse_url((string)($_SERVER['REQUEST_URI'] ?? '/api/mcp.php'), PHP_URL_PATH) ?: '/api/mcp.php'),
@@ -156,7 +193,7 @@ switch ($method) {
             'result' => [
                 'protocolVersion' => $protocol,
                 'capabilities' => ['tools' => ['listChanged' => false]],
-                'serverInfo' => ['name' => 'battlecity-map-mcp', 'version' => '1.0.0'],
+                'serverInfo' => ['name' => 'battlecity-map-mcp', 'version' => '1.1.0'],
             ],
         ]);
         break;
@@ -193,6 +230,29 @@ switch ($method) {
                 $theme = isset($args['theme']) && is_string($args['theme']) ? trim($args['theme']) : null;
                 $difficulty = isset($args['difficulty']) && is_int($args['difficulty']) ? $args['difficulty'] : 1;
                 $payload = generate_survival_map($theme, $difficulty, ['transport' => 'mcp']);
+            } elseif ($name === 'get_editor_map_prompt') {
+                $payload = [
+                    'system_prompt' => editor_map_system_prompt(),
+                    'specification' => editor_map_spec(),
+                    'long_term_rules' => editor_map_long_term_rules(),
+                    'user_prompt_example' => editor_map_user_prompt('frozen lake with narrow bridges and a central steel bunker', 424242),
+                    'example' => ['title' => 'Twin canals with steel bunkers', 'rows' => editor_map_example_rows()],
+                    'output_format' => '{"title":"...1-40 chars...","rows":["...13 chars...", ... 17 rows]}',
+                ];
+            } elseif ($name === 'validate_editor_map') {
+                $rows = $args['rows'] ?? null;
+                $result = custom_map_validate($rows);
+                $payload = $result;
+                $isError = !$result['valid'];
+            } elseif ($name === 'create_editor_map') {
+                $desc = editor_map_parse_description($args['description'] ?? null);
+                if (!$desc['valid']) {
+                    $payload = ['error' => (string)$desc['error']];
+                    $isError = true;
+                } else {
+                    $result = generate_editor_map($desc['description'], ['transport' => 'mcp']);
+                    $payload = ['title' => $result['title'], 'rows' => $result['rows'], 'meta' => $result['meta']];
+                }
             } else {
                 $payload = ['error' => "unknown tool: $name"];
                 $isError = true;

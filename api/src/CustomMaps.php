@@ -393,10 +393,10 @@ function custom_map_validate($rows): array
     return ['valid' => !$errors, 'errors' => array_values(array_unique($errors)), 'stats' => $stats];
 }
 
-function custom_map_throttle(string $ip, int $limit = 20, int $windowSeconds = 600): bool
+function custom_map_throttle_named(string $prefix, string $ip, int $limit = 20, int $windowSeconds = 600): bool
 {
     $dir = sys_get_temp_dir();
-    $file = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR . 'bc_custom_map_limit_' . sha1($ip) . '.json';
+    $file = rtrim($dir, '/\\') . DIRECTORY_SEPARATOR . $prefix . sha1($ip) . '.json';
     $now = time();
     $stamps = [];
     $fp = @fopen($file, 'c+');
@@ -425,6 +425,16 @@ function custom_map_throttle(string $ip, int $limit = 20, int $windowSeconds = 6
     } finally {
         @fclose($fp);
     }
+}
+
+function custom_map_throttle(string $ip, int $limit = 20, int $windowSeconds = 600): bool
+{
+    return custom_map_throttle_named('bc_custom_map_limit_', $ip, $limit, $windowSeconds);
+}
+
+function custom_map_generate_throttle(string $ip, int $limit = 20, int $windowSeconds = 600): bool
+{
+    return custom_map_throttle_named('bc_custom_gen_limit_', $ip, $limit, $windowSeconds);
 }
 
 function custom_map_clean_text(string $value, int $maxLen): string

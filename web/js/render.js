@@ -1,6 +1,6 @@
-import { TILE, GRID, ROWS, EAGLE } from "./levels.js?v=0.16.1";
-import { FIELD_W, FIELD_H, TANK, BULLET, TOTAL_ENEMIES, BASE_FALL_TIME } from "./game.js?v=0.16.1";
-import { tankSprite, eagleSprite } from "./sprites.js?v=0.16.1";
+import { TILE, GRID, ROWS, EAGLE } from "./levels.js?v=0.17.0";
+import { FIELD_W, FIELD_H, TANK, BULLET, TOTAL_ENEMIES, BASE_FALL_TIME } from "./game.js?v=0.17.0";
+import { tankSprite, eagleSprite } from "./sprites.js?v=0.17.0";
 
 const OX = 16;
 const OY = 16;

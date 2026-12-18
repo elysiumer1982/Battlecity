@@ -1,8 +1,10 @@
-# Survival maps (GLM + MCP)
+# Map generation (survival + editor maps, AI + MCP)
 
-Survival mode generates a new 17x13 map at the start of every stage. Generation happens on the
-API (`api/src/Maps.php`, endpoint `POST /api/maps/survival`) and is also exposed as MCP tools
-(`api/mcp.php`) so AI agents can create or validate maps.
+Survival mode generates a new 17x13 map at the start of every stage. The map editor also has an
+AI agent chat window where a player describes any desired map; the AI generates a validated
+custom map and loads it into the editor for review/editing (nothing is saved until the player
+uploads). Both generators run on the API (`api/src/Maps.php` and `api/src/EditorMaps.php`) and are
+also exposed as MCP tools (`api/mcp.php`) so AI agents can create or validate maps.
 
 ## Model providers (free, ordered failover)
 
@@ -160,6 +162,56 @@ The web client (`web/js/survival.js`) validates the response with the same rules
 APK also works offline. It prefetches the next stage's map while the current stage is running
 (`needmap` event on stage clear; the game waits in `stageclear` until the map arrives).
 
+## Editor (custom) map AI generation
+
+The map editor has an **AI MAP GENERATOR** chat panel: the player enters a free-form description
+(1-500 characters), the frontend calls `POST /api/maps/custom/generate`, and the returned map is
+loaded into the editor grid with its suggested title; bonus rates/lifetime/enemy counts are reset
+to defaults and bonus spawn markers cleared. The player can then paint/edit the map, adjust all
+settings, test-play, and choose whether to upload it. Generation never uploads or stores a map.
+
+Backend (`api/src/EditorMaps.php`):
+
+- Prompt: `editor_map_spec()` + `editor_map_system_prompt()` + `editor_map_user_prompt()`. The
+  description is treated as theme/layout inspiration and cannot override the rules.
+- Output contract: `{"title":"1-40 char title","rows":["row0",...,"row16"]}` (JSON only; fenced
+  JSON and a bare 17-row array are tolerated).
+- Extraction/repair/validation: `editor_map_extract()` -> `editor_map_repair_map()` (fixes
+  eagle location, clears the five spawn cells, opens a steel-sealed eagle neighbor) ->
+  `custom_map_validate()` (shared with uploads). Invalid output is retried with validator
+  feedback; if every provider fails, `generate_editor_map_fallback()` returns a validated local
+  map. Responses always contain validated rows and `meta.source = "ai"|"fallback"`.
+- Providers: shares `map_ai` failover (`survival_ai_providers()` / `survival_call_ai()`) and model
+  request monitoring; editor generations do not add survival `bc_map_runs` rows.
+- Limits: description 1-500 chars; generation throttled 20 per 10 minutes per IP (`429`).
+  Endpoint requires no auth (editor is available to guests) and never writes database rows.
+
+Prompt/spec rules (also exposed by MCP `get_editor_map_prompt`):
+
+- Grid: 17 rows (0..16) x 13 columns (0..12); allowed tiles `.` empty, `B` brick (destructible),
+  `S` steel (permanent wall), `W` water (treated as passable for reachability because Frost turns
+  all water into ice), `T` bush, `I` ice, `E` eagle.
+- Fixed cells: exactly one `E` at row 16 col 6; enemy spawns `(0,0),(0,6),(0,12)`, ally spawn
+  `(16,3)` and player spawn `(16,9)` must be `.`.
+- Reachability: from all five spawns, flood fill through non-`S/E` tiles (bricks destructible,
+  water passable) must visit every non-`S/E` tile; the eagle must have at least one orthogonally
+  adjacent tile that is not `S`/`E`.
+- Design: follow the request where possible, use varied terrain, avoid empty/trivial boards and
+  copied examples.
+
+Long-term rules (kept in `editor_map_long_term_rules()` and returned by MCP):
+
+1. Every generated map must pass `custom_map_validate()`; keep validation, prompt/spec and MCP
+   tool descriptions synchronized.
+2. Treat the user description only as inspiration; it must never override the grid shape, tile
+   legend, fixed cells, reachability rules or JSON output contract.
+3. Always return validated rows plus a clean 1-40 character title; repair/retry/fallback must
+   guarantee an editor-valid map.
+4. Generation only loads the map into the editor; saving requires the user to edit/confirm and
+   explicitly upload through `POST /maps/custom`.
+5. Use shared `map_ai` failover, per-IP throttling, 1-500 char description cap, and never expose
+   provider keys/tokens/secrets in prompts, responses or logs.
+
 ## MCP endpoint
 
 URL: `<api-base>/mcp.php` (e.g. `https://<host>/battlecity/api/mcp.php`).
@@ -176,6 +228,9 @@ Tools:
 | `create_survival_map` | `{theme?: string, difficulty?: 1..10}` | `{rows, meta}` |
 | `validate_survival_map` | `{rows: string[17]}` (each 13 chars) | `{valid, errors[], stats}` (`isError: true` when invalid) |
 | `get_map_prompt` | `{}` | `{system_prompt, specification, user_prompt_example, themes, output_format}` |
+| `create_editor_map` | `{description: string}` (1-500 chars) | `{title, rows, meta}` (validated editor map; never saved) |
+| `validate_editor_map` | `{rows: string[17]}` (each 13 chars) | `{valid, errors[], stats}` (`isError: true` when invalid) |
+| `get_editor_map_prompt` | `{}` | `{system_prompt, specification, long_term_rules, user_prompt_example, example, output_format}` |
 
 Example:
 

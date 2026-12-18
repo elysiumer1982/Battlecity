@@ -6,6 +6,7 @@ require_once __DIR__ . '/src/Host.php';
 require_once __DIR__ . '/src/Monitor.php';
 require_once __DIR__ . '/src/Maps.php';
 require_once __DIR__ . '/src/CustomMaps.php';
+require_once __DIR__ . '/src/EditorMaps.php';
 
 const MAX_SCORE = 24000;      // 3 stages x 20 enemies x 400 points (armor), with headroom checked per kill below
 const MAX_KILLS = 60;         // 3 stages x 20 enemies
@@ -611,6 +612,31 @@ function handle_custom_map_upload(): void
     send(201, ['ok' => true, 'map' => $result['map']]);
 }
 
+function handle_custom_map_generate(): void
+{
+    $in = json_body();
+    $desc = editor_map_parse_description($in['description'] ?? null);
+    if (!$desc['valid']) {
+        fail(422, (string)$desc['error']);
+    }
+    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    if (!custom_map_generate_throttle($ip)) {
+        fail(429, 'too many map generations, try again shortly');
+    }
+    try {
+        $result = generate_editor_map($desc['description'], ['transport' => 'api']);
+    } catch (Throwable $e) {
+        error_log('battlecity editor map generate: ' . $e->getMessage());
+        $result = generate_editor_map_fallback($desc['description']);
+    }
+    send(200, [
+        'ok' => true,
+        'title' => $result['title'],
+        'rows' => $result['rows'],
+        'meta' => $result['meta'],
+    ]);
+}
+
 function handle_custom_map_delete(): void
 {
     $user = require_user();
@@ -657,6 +683,7 @@ function route(): void
         'POST /maps/survival' => 'handle_survival_map',
         'GET /maps/custom' => 'handle_custom_maps_get',
         'POST /maps/custom' => 'handle_custom_map_upload',
+        'POST /maps/custom/generate' => 'handle_custom_map_generate',
         'DELETE /maps/custom' => 'handle_custom_map_delete',
     ];
     $key = "$method $path";
