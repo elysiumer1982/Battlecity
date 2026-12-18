@@ -140,6 +140,18 @@ tool call/answer, immediate error-spike/budget alerts, Resend email delivery, Cl
 cron and live URLs. Generated from the live `/api/monitoring` and `/api/metrics` data on
 2026-12-17.
 
+### Map generation load test video
+
+[`docs/media/battlecity-mapgen-loadtest.mp4`](media/battlecity-mapgen-loadtest.mp4) — 100.4 s,
+1280x720, 20 fps H.264 yuv420p + AAC mono narrated walkthrough of the live
+`POST /battlecity/api/maps/survival` performance test (2026-12-18): three 60-second stages at
+1 rps (60 planned), 2 rps (120 planned) and 3 rps (180 planned); 20 accepted HTTP 200 AI maps
+per stage, 291 HTTP 429 throttled, 9 client-side resets, 0 local fallbacks; 200 latency averages
+2.28/2.81/3.33 s and p95 4.24/5.91/6.87 s; the per-IP sliding-window throttle
+(`survival_map_throttle`, 20 req / 60 s per `REMOTE_ADDR`) capping accepted throughput at
+20 maps/min/IP; and Gemini quota 429s (19) absorbed by OpenCode Go failover (37 gemini-proxy,
+21 opencode-go, 2 opencode-deepseek, 0 opencode-mimo).
+
 ### Prometheus exporter for Grafana Cloud
 
 `GET /api/metrics` also exposes the monitoring tables for the Grafana dashboard:
