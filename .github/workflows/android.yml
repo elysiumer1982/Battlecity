@@ -44,8 +44,10 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Check level layouts
-        run: node scripts/check-levels.mjs
+      - name: Check level layouts and cache-busting version
+        run: |
+          node scripts/check-levels.mjs
+          node scripts/check-version.mjs
 
       - name: Generate Android project (Capacitor)
         run: |

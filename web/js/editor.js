@@ -1,7 +1,8 @@
 // Map editor and community maps browser. Users paint a 17x13 map, validate it, upload it
 // to POST /api/maps/custom, and load/play maps uploaded by everyone.
-import { api, getToken, getUser } from "./api.js";
-import { GRID, ROWS, EAGLE, ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN, LEVELS } from "./levels.js";
+import { api, getToken, getUser } from "./api.js?v=0.14.4";
+import { APP_VERSION } from "./version.js?v=0.14.4";
+import { GRID, ROWS, EAGLE, ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN, LEVELS } from "./levels.js?v=0.14.4";
 
 const $ = (id) => document.getElementById(id);
 const ALLOWED = /^[.BSWTIE]+$/;
@@ -336,6 +337,8 @@ export function openEditor() {
   const modal = $("editor-modal");
   if (!modal) return;
   modal.hidden = false;
+  const kicker = $("editor-kicker");
+  if (kicker) kicker.textContent = `BATTLECITY · COMMUNITY MAPS · APP v${APP_VERSION}`;
   updateAuthorHint();
   loadCommunity();
 }

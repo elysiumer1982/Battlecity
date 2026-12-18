@@ -10,7 +10,7 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.14.3`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.14.3.apk>
+- Direct APK (`v0.14.4`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.14.4.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). From `v0.5.0` on the APK is
 signed with a stable release key, so newer versions install straight over older ones. Builds up to
@@ -124,7 +124,7 @@ destroys opposing shells it meets without slowing down.
 Menu: `Up/Down` select, `Enter/Space` confirm, tap or click an item; in Help `Left/Right` flips
 pages, `Enter/Esc` or the on-screen **BACK** row (same yellow label + tank cursor as Options)
 returns to the previous screen; in Options `Enter` toggles the row. The main menu also shows
-the app version (`APP v0.14.3`) in the bottom-right corner of the canvas. The menu is the hub: the
+the app version (`APP v0.14.4`) in the bottom-right corner of the canvas. The menu is the hub: the
 sign-in form stays below the canvas on menu screens, **SCORES** opens the scoreboard with its
 search-by-login box (scores are not shown under the main menu itself), and **EDITOR** opens the
 community map editor overlay (BACK TO MENU / Escape while not typing returns to the menu). In a game those panels
@@ -163,7 +163,7 @@ Requirements: PHP 8.2+ with `pdo_mysql`, MySQL/MariaDB, and the local server scr
    powershell -ExecutionPolicy Bypass -File scripts\deploy-local.ps1 -Stop
    ```
 
-5. Run the API smoke test (28 checks: auth, tokens, score validation, leaderboard, login search, custom maps, logout):
+5. Run the API smoke test (28 checks: auth, tokens, score validation, leaderboard, login search, custom maps, logout); also run `node scripts/check-version.mjs` when bumping a release so every ES-module import carries the cache-busting `?v=` version:
 
    ```
    powershell -ExecutionPolicy Bypass -File scripts\api-smoke.ps1
@@ -199,7 +199,7 @@ transaction and deletes both temporary scripts afterwards. Re-running is safe.
 Optional post-install hooks (need `GITHUB_TOKEN` in `deploy.env`):
 - `-UpdateApiBaseUrl` sets the repository variable `API_BASE_URL` to the new
   `<PUBLIC_URL>/api/`;
-- `-ReleaseTag v0.14.3` also creates that git tag on the current `main` commit, so GitHub Actions
+- `-ReleaseTag v0.14.4` also creates that git tag on the current `main` commit, so GitHub Actions
   publishes a release-signed APK that points at the new API (push `main` first).
 
 The full pipeline description, verification checklist and the maintenance rule for future

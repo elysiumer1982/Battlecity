@@ -1,4 +1,4 @@
-import { api, getToken, getUser, saveSession, clearSession } from "./api.js";
+import { api, getToken, getUser, saveSession, clearSession } from "./api.js?v=0.14.4";
 
 const $ = (id) => document.getElementById(id);
 let savedRun = -1;
