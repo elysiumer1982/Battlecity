@@ -710,3 +710,16 @@ Validation
     monospace `#5c7a91`) beneath the select/start hints; other menu screens unchanged.
   * Validation: menu render screenshot checked, version constant/query/package consistency
     confirmed, mobile/desktop menu fit unchanged; deployed live and APK `v0.14.1` verified.
+- M43: done. Star gun upgrades persist to the next map until the tank dies:
+  * `startStage(index, rowsOverride, carryOver)` captures each existing tank's `star` before
+    rebuilding players and passes it to `makePlayer(type, spawn, star)` (clamped 0..4); campaign
+    stage transitions call `startStage(stage+1, null, true)` and survival transitions call
+    `startStage(stage+1, rows, true)` for both immediate and delayed map arrival. `reset()` /
+    new run still starts at Star 0, and `killPlayer`/`tryRespawn` already reset only the dead
+    tank's Star to 0; co-op partners keep independent levels.
+  * Validation: Node suite passed 5 scenarios — campaign 2->next stage, 4->stage 3/victory;
+    death clears immediately, respawn 0 and next stage stays 0; co-op player 1 / ally 4 carry
+    separately, ally death clears only ally and next stage carries 1/0; survival immediate and
+    delayed-next-map carry 3; new run resets 0 and makePlayer clamps 0..4. Existing firepower,
+    death/respawn, custom game/editor tests pass; JS syntax/level checks pass. Version 0.14.2;
+    deployed live and release APK verified.
