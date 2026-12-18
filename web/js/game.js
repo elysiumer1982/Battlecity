@@ -1,4 +1,4 @@
-import { TILE, GRID, ROWS, PLAYER_SPAWN, ALLY_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js?v=0.14.4";
+import { TILE, GRID, ROWS, PLAYER_SPAWN, ALLY_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js?v=0.15.0";
 
 export const FIELD_W = GRID * TILE;
 export const FIELD_H = ROWS * TILE;
@@ -8,6 +8,25 @@ export const TOTAL_ENEMIES = 20;
 export const POWER_TYPES = ["star", "helmet", "clock", "grenade", "shovel", "life", "frost", "melt"];
 // Firepower is weighted to drop more often than any other single bonus (4:1 each).
 export const POWER_WEIGHTS = { star: 4, helmet: 1, clock: 1, grenade: 1, shovel: 1, life: 1, frost: 1, melt: 1 };
+// Custom maps store per-bonus drop percentages (chance per killed enemy; the remainder is no drop).
+export const DEFAULT_BONUS_RATES = Object.freeze({
+  star: 12, helmet: 3, clock: 3, grenade: 3, shovel: 3, life: 3, frost: 3, melt: 3,
+});
+
+// Clamps a custom-map bonusRates object to integer percentages 0-100; an invalid total (>100)
+// falls back to the defaults. Missing/legacy values return the defaults.
+export function normalizeBonusRates(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...DEFAULT_BONUS_RATES };
+  const out = {};
+  let total = 0;
+  for (const type of POWER_TYPES) {
+    const n = Number(raw[type] ?? 0);
+    const value = Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 0;
+    out[type] = value;
+    total += value;
+  }
+  return total > 100 ? { ...DEFAULT_BONUS_RATES } : out;
+}
 export const STAR_MAX = 4;
 // Star level 1+ fires faster shells; the level 3+ red shell keeps the same boosted speed.
 const PLAYER_FAST_BULLET = 180;
@@ -72,17 +91,20 @@ export class Game {
     this.allyMode = "attack"; // "attack" (rush enemies and bonuses) | "defend" (guard the eagle)
     this.survivalRows = null;
     this.nextSurvivalMap = null;
+    this.customBonusRates = null;
     this.events = [];
     this.reset();
   }
 
   // players: "solo" | "coop" (the second tank is driven by the AI ally).
-  // options: { survival: boolean, map: string[] } — survival uses the given generated map and
-  // keeps going through randomly generated stages instead of the 3 campaign stages.
+  // options: { survival: boolean, map: string[], custom: boolean, bonusRates: object } — survival
+  // uses the given generated map and keeps going through randomly generated stages instead of the
+  // 3 campaign stages. Custom maps are unranked single-stage maps with per-map bonus drop rates.
   start(players = "solo", options = {}) {
     this.mode = players === "coop" ? "coop" : "solo";
     this.playMode = options.custom ? "custom" : (options.survival ? "survival" : "campaign");
     this.survivalRows = (options.survival || options.custom) ? (options.map || this.levels[0]) : null;
+    this.customBonusRates = options.custom ? normalizeBonusRates(options.bonusRates) : null;
     this.nextSurvivalMap = null;
     this.reset();
   }
@@ -1114,7 +1136,13 @@ export class Game {
     this.totalKills += 1;
     if (this.remainingByType && this.remainingByType[e.type] > 0) this.remainingByType[e.type] -= 1;
     this.emit("explode", { x: e.x + TANK / 2, y: e.y + TANK / 2, size: "tank", kind: e.type });
-    if (e.drop) this.spawnPowerup();
+    if (this.playMode === "custom") {
+      // Custom maps roll a bonus on every kill using the map's own drop percentages.
+      const type = this.rollCustomBonusDrop();
+      if (type) this.spawnPowerup(type);
+    } else if (e.drop) {
+      this.spawnPowerup();
+    }
   }
 
   killPlayer(t) {
@@ -1174,16 +1202,29 @@ export class Game {
     return r < fastMax ? "fast" : "armor";
   }
 
-  spawnPowerup() {
+  spawnPowerup(forcedType = null) {
     for (let i = 0; i < 200; i++) {
       const r = Math.floor(this.rng() * ROWS), c = Math.floor(this.rng() * GRID);
       if (this.grid[r][c] !== "." && this.grid[r][c] !== "I") continue;
       const x = c * TILE, y = r * TILE;
       if (this.allTanks().some((t) => hits(x, y, TILE, t.x, t.y, TANK))) continue;
-      const type = this.pickPowerupType();
+      const type = forcedType || this.pickPowerupType();
       this.powerups.push({ type, x, y, ttl: POWERUP_TTL });
       return;
     }
+  }
+
+  // Rolls one bonus type for a custom-map kill: each bonus has its own percent chance and
+  // the remaining percentage (100 - sum) rolls no drop. Returns null on no drop.
+  rollCustomBonusDrop() {
+    const rates = this.customBonusRates || DEFAULT_BONUS_RATES;
+    const roll = this.rng() * 100;
+    let acc = 0;
+    for (const type of POWER_TYPES) {
+      acc += rates[type] || 0;
+      if (roll < acc) return type;
+    }
+    return null;
   }
 
   pickPowerupType() {

@@ -37,7 +37,7 @@ function cors(): void
         header('Access-Control-Allow-Origin: ' . $origin);
         header('Vary: Origin');
         header('Access-Control-Allow-Headers: Authorization, Content-Type');
-        header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+        header('Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS');
     }
 }
 
@@ -584,8 +584,10 @@ function handle_monitoring(): void
 
 function handle_custom_maps_get(): void
 {
+    $viewer = current_user();
+    $viewerId = $viewer !== null ? (int)$viewer['id'] : 0;
     if (isset($_GET['id']) && ctype_digit((string)$_GET['id'])) {
-        $map = custom_map_get((int)$_GET['id']);
+        $map = custom_map_get((int)$_GET['id'], $viewerId);
         if ($map === null) {
             fail(404, 'custom map not found');
         }
@@ -593,7 +595,7 @@ function handle_custom_maps_get(): void
         return;
     }
     $limit = isset($_GET['limit']) && ctype_digit((string)$_GET['limit']) ? (int)$_GET['limit'] : 24;
-    send(200, ['maps' => custom_map_list($limit)]);
+    send(200, ['maps' => custom_map_list($limit, $viewerId)]);
 }
 
 function handle_custom_map_upload(): void
@@ -607,6 +609,24 @@ function handle_custom_map_upload(): void
         fail(500, (string)($result['error'] ?? 'map upload failed'));
     }
     send(201, ['ok' => true, 'map' => $result['map']]);
+}
+
+function handle_custom_map_delete(): void
+{
+    $user = require_user();
+    $in = json_body();
+    $rawId = $in['id'] ?? ($_GET['id'] ?? null);
+    if (!is_int($rawId) && !(is_string($rawId) && ctype_digit($rawId))) {
+        fail(422, 'id: custom map integer id is required');
+    }
+    $id = (int)$rawId;
+    if ($id <= 0) {
+        fail(422, 'id: custom map integer id is required');
+    }
+    if (!custom_map_delete($id, (int)$user['id'])) {
+        fail(404, 'custom map not found');
+    }
+    send(200, ['ok' => true, 'deleted' => $id]);
 }
 
 function route(): void
@@ -637,6 +657,7 @@ function route(): void
         'POST /maps/survival' => 'handle_survival_map',
         'GET /maps/custom' => 'handle_custom_maps_get',
         'POST /maps/custom' => 'handle_custom_map_upload',
+        'DELETE /maps/custom' => 'handle_custom_map_delete',
     ];
     $key = "$method $path";
     if (!isset($routes[$key])) fail(404, 'not found');

@@ -29,8 +29,9 @@ Tokens are random 32 bytes, stored as SHA-256 hashes in `bc_tokens`, and expire 
 | POST | `/scores` | yes | `{"score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign"}` | `201 {"id":1,"rank":1,"username":"..."}` |
 | GET | `/scores` | no | `?limit=10` (1-50), optional `&username=<login>` | `200 {"scores":[{"username":"...","score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign","created_at":"...","rank":1}],"username":null}` |
 | POST | `/maps/survival` | no | `{"theme":"...","difficulty":1}` (both optional) | `200 {"ok":true,"rows":["...17 rows..."],"meta":{"source":"ai|fallback","provider":"gemini","model":"...","theme":"...","seed":123,"attempts":1,"stats":{...}}}` |
-| GET | `/maps/custom` | no | `?limit=24` (1-50) or `?id=1` | `200 {"maps":[{"id":1,"title":"...","author":"...","rows":["...17 rows..."],"created_at":"..."}]}` or `200 {"map":{...}}`; unknown id `404` |
-| POST | `/maps/custom` | optional | `{"title":"My map","author":"guest","rows":["...17 rows..."]}` | `201 {"ok":true,"map":{"id":2,"title":"...","author":"...","rows":[...],"created_at":"..."}}` |
+| GET | `/maps/custom` | optional | `?limit=24` (1-50) or `?id=1`; Bearer token adds `mine` | `200 {"maps":[{"id":1,"title":"...","author":"...","rows":["...17 rows..."],"bonusRates":{"star":12,"helmet":3,"clock":3,"grenade":3,"shovel":3,"life":3,"frost":3,"melt":3},"mine":false,"created_at":"..."}]}` or `200 {"map":{...}}`; unknown id `404` |
+| POST | `/maps/custom` | optional | `{"title":"My map","author":"guest","rows":["...17 rows..."],"bonusRates":{"star":12,...}}` (`bonusRates` optional) | `201 {"ok":true,"map":{"id":2,"title":"...","author":"...","rows":[...],"bonusRates":{...},"mine":true,"created_at":"..."}}` |
+| DELETE | `/maps/custom?id=2` (or JSON `{"id":2}`) | yes | owner only | `200 {"ok":true,"deleted":2}`; missing/revoked token `401`; not found or not owned `404` |
 
 ## Validation
 
@@ -65,9 +66,19 @@ Leaderboard:
 
 `POST /maps/custom` stores a user-created 17x13 map from the in-game map editor so everyone
 can load and play it; `GET /maps/custom` lists up to `limit` (1-50, default 24) newest-first
-maps with their rows, and `?id=<id>` returns one map. Authentication is optional: uploads with
-a valid Bearer token are credited to the signed-in username; guest uploads use `author`
-(default `guest`).
+maps with their rows, bonus rates and `mine` flag, and `?id=<id>` returns one map. Authentication
+is optional: uploads and reads with a valid Bearer token are credited to the signed-in user;
+`mine` is `true` only when the authenticated viewer owns that map. Guest uploads use `author`
+(default `guest`) and cannot be deleted. `DELETE /maps/custom` requires a valid Bearer token and
+deletes only a map owned by that user (`?id=<id>` query or JSON `{"id":<id>}` body); other users'
+maps return `404` without revealing whether the id exists.
+
+`bonusRates` stores the map's own per-bonus drop chances as integer percentages `0-100` per
+killed enemy for all eight keys (`star`, `helmet`, `clock`, `grenade`, `shovel`, `life`, `frost`,
+`melt`). The total must be `100` or less; the remainder is the chance of no drop. Missing/null
+`bonusRates` on upload (and legacy rows with SQL `NULL`) default to `star: 12` and `3` for each
+of the other seven bonuses (total 33). Custom games roll a bonus on every enemy kill using the
+map's rates; campaign and survival keep the classic every-third-enemy drops and weighted mix.
 
 Validation:
 
@@ -80,6 +91,9 @@ Validation:
   sealed by steel)
 - `title`: 1-40 characters (control characters collapsed/trimmed)
 - guest `author`: 1-20 characters `A-Z a-z 0-9 _ . -` (whitespace allowed), default `guest`
+- `bonusRates` when supplied: a JSON object with all 8 bonus keys; each value an integer `0-100`;
+  total across keys `<= 100`; lists, strings, non-integers, negative/>100 values, missing keys and
+  totals above 100 return `422`
 - uploads are rate limited to 20 per 10 minutes per IP (`429` when exceeded)
 - custom maps are community/unranked content: playing one does not submit a score
 

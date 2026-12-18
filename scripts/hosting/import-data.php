@@ -127,13 +127,13 @@ try {
         $scoresInserted++;
     }
 
-    // Custom maps (map editor uploads): keep author/title/rows and map the uploader user id
-    // when that account was migrated, skipping exact duplicates so re-running is safe.
+    // Custom maps (map editor uploads): keep author/title/rows/bonus rates and map the uploader
+    // user id when that account was migrated, skipping exact duplicates so re-running is safe.
     $customMapsInserted = 0;
     $customMapsSkipped = 0;
     if ($customMaps !== []) {
         $findMap = $pdo->prepare('SELECT 1 FROM bc_custom_maps WHERE author = ? AND title = ? AND CAST(map_rows AS CHAR) = ? AND created_at = ?');
-        $insertMap = $pdo->prepare('INSERT INTO bc_custom_maps (user_id, author, title, map_rows, created_at) VALUES (?, ?, ?, ?, ?)');
+        $insertMap = $pdo->prepare('INSERT INTO bc_custom_maps (user_id, author, title, map_rows, bonus_rates, created_at) VALUES (?, ?, ?, ?, ?, ?)');
         foreach ($customMaps as $m) {
             $author = trim((string)($m['author'] ?? 'guest'));
             $title = trim((string)($m['title'] ?? ''));
@@ -142,6 +142,14 @@ try {
                 $rows = json_encode(array_values($rows), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             }
             $rows = (string)$rows;
+            $rates = $m['bonus_rates'] ?? ($m['bonusRates'] ?? null);
+            if (is_array($rates)) {
+                $rates = json_encode($rates, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            } elseif ($rates === null || $rates === '') {
+                $rates = null;
+            } else {
+                $rates = (string)$rates;
+            }
             $created = (string)($m['created_at'] ?? '');
             if ($title === '' || $rows === '') {
                 continue;
@@ -156,7 +164,7 @@ try {
             }
             $oldUserId = (int)($m['user_id'] ?? 0);
             $userId = isset($map[$oldUserId]) ? $map[$oldUserId] : null;
-            $insertMap->execute([$userId, $author, $title, $rows, $created]);
+            $insertMap->execute([$userId, $author, $title, $rows, $rates, $created]);
             $customMapsInserted++;
         }
     }

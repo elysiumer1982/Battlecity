@@ -756,3 +756,21 @@ Validation
     `editor.js?v=0.14.4`, water-heavy map (full-width water barrier + bush rows + steel patches
     + base) validates/uploads/plays; check-version/check-levels/syntax pass; deployed and APK
     v0.14.4 verified.
+- M46: done. Per-map bonus drop chances and own-map delete in editor (v0.15.0):
+  * Migration `006_custom_map_bonus_rates.sql` adds nullable `bonus_rates JSON` to
+    `bc_custom_maps`; `CustomMaps.php` normalizes legacy/null rows to defaults and validates
+    upload `bonusRates` (all 8 bonus keys, integer 0-100, total <=100; 422 otherwise).
+  * API: `GET /maps/custom` list/get include `bonusRates` and `mine` for the optional Bearer
+    viewer; `POST /maps/custom` persists `bonusRates`; new `DELETE /maps/custom` requires a
+    signed-in owner and deletes only own maps (401 without token, 404 for guests/others/missing).
+  * Editor: bonus drop chances panel with 8 inputs, live total/remainder display, client-side
+    validation and reset defaults; upload includes `bonusRates`; community LOAD restores rates and
+    PLAY passes them to the game. Community items show DELETE (with confirm) only when
+    `map.mine` is true. Export/import data scripts include `bonus_rates`; smoke test expanded to
+    36 checks covering invalid rates, persisted rates, mine flags and owner-only deletion.
+  * Gameplay: `Game.start` accepts custom `bonusRates`; custom maps roll a bonus per enemy kill
+    using their percentages (remainder = no drop) and `spawnPowerup(forcedType)`; campaign and
+    survival keep `DROP_AT`/`POWER_WEIGHTS` every-third-enemy drops unchanged.
+  * Docs API/README/HOSTING/PLAN updated; version bumped to 0.15.0 with `check-version` passing.
+    Validation: PHP lint and bonus-rate fixture tests, Node Game drop/rollout tests, PHP/JS
+    syntax, smoke/live checks; deployed with migration 006 and APK verified.

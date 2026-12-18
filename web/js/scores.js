@@ -1,5 +1,5 @@
 // Scores menu data: loads the leaderboard into the canvas menu and runs login searches.
-import { api } from "./api.js?v=0.14.4";
+import { api } from "./api.js?v=0.15.0";
 
 const $ = (id) => document.getElementById(id);
 let menuRef = null;

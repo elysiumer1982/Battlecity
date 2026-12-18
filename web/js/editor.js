@@ -1,12 +1,17 @@
 // Map editor and community maps browser. Users paint a 17x13 map, validate it, upload it
 // to POST /api/maps/custom, and load/play maps uploaded by everyone.
-import { api, getToken, getUser } from "./api.js?v=0.14.4";
-import { APP_VERSION } from "./version.js?v=0.14.4";
-import { GRID, ROWS, EAGLE, ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN, LEVELS } from "./levels.js?v=0.14.4";
+import { api, getToken, getUser } from "./api.js?v=0.15.0";
+import { APP_VERSION } from "./version.js?v=0.15.0";
+import { GRID, ROWS, EAGLE, ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN, LEVELS } from "./levels.js?v=0.15.0";
+import { DEFAULT_BONUS_RATES, POWER_TYPES, normalizeBonusRates } from "./game.js?v=0.15.0";
 
 const $ = (id) => document.getElementById(id);
 const ALLOWED = /^[.BSWTIE]+$/;
 const TILE_NAMES = { ".": "empty", B: "brick", S: "steel", W: "water", T: "bush", I: "ice", E: "eagle" };
+const BONUS_LABELS = {
+  star: "STAR", helmet: "HELMET", clock: "CLOCK", grenade: "GRENADE",
+  shovel: "SHOVEL", life: "LIFE", frost: "FROST", melt: "MELT",
+};
 const SPAWN_INFO = new Map();
 for (const s of ENEMY_SPAWNS) SPAWN_INFO.set(`${s.row},${s.col}`, { marker: "X", cls: "mk-X", name: "enemy spawn" });
 SPAWN_INFO.set(`${PLAYER_SPAWN.row},${PLAYER_SPAWN.col}`, { marker: "P", cls: "", name: "player spawn" });
@@ -20,6 +25,80 @@ let painting = false;
 let paintPointer = null;
 let gridBuilt = false;
 let communitySeq = 0;
+const bonusRateInputs = {};
+
+function setBonusRates(raw) {
+  const rates = normalizeBonusRates(raw);
+  for (const type of POWER_TYPES) {
+    const input = bonusRateInputs[type] || $(`editor-bonus-${type}`);
+    if (input) input.value = String(rates[type]);
+  }
+  updateBonusStatus();
+}
+
+function readBonusRates() {
+  const rates = {};
+  let total = 0;
+  let invalid = null;
+  for (const type of POWER_TYPES) {
+    const input = bonusRateInputs[type] || $(`editor-bonus-${type}`);
+    const raw = String(input?.value ?? "").trim();
+    const n = /^\d+$/.test(raw) ? Number(raw) : NaN;
+    if (!Number.isInteger(n) || n < 0 || n > 100) {
+      if (!invalid) invalid = `${BONUS_LABELS[type] || type} % must be a whole number 0-100`;
+      rates[type] = 0;
+    } else {
+      rates[type] = n;
+      total += n;
+    }
+  }
+  return { rates, total, invalid };
+}
+
+function updateBonusStatus() {
+  const status = $("editor-bonus-status");
+  if (!status) return;
+  const { total, invalid } = readBonusRates();
+  if (invalid) {
+    status.textContent = invalid;
+    status.classList.add("error");
+    return;
+  }
+  if (total > 100) {
+    status.textContent = `Total ${total}% exceeds 100% by ${total - 100}%`;
+    status.classList.add("error");
+    return;
+  }
+  status.classList.remove("error");
+  status.textContent = `Total ${total}% drop · ${100 - total}% no drop`;
+}
+
+function currentBonusRates() {
+  const { rates, total, invalid } = readBonusRates();
+  if (invalid) {
+    showMsg(`Bonus chances: ${invalid}`, "error");
+    return null;
+  }
+  if (total > 100) {
+    showMsg(`Bonus chances total ${total}% exceeds 100%`, "error");
+    return null;
+  }
+  return { ...rates };
+}
+
+function buildBonusControls() {
+  for (const type of POWER_TYPES) {
+    const input = $(`editor-bonus-${type}`);
+    if (!input) continue;
+    bonusRateInputs[type] = input;
+    input.addEventListener("input", updateBonusStatus);
+  }
+  $("editor-bonus-reset")?.addEventListener("click", () => {
+    setBonusRates(DEFAULT_BONUS_RATES);
+    showMsg("Bonus drop chances reset to defaults", "ok");
+  });
+  setBonusRates(DEFAULT_BONUS_RATES);
+}
 
 function emptyMap() {
   const map = Array.from({ length: ROWS }, () => Array(GRID).fill("."));
@@ -225,13 +304,15 @@ async function uploadMap() {
   const strings = rowsToStrings();
   const errors = validateRows(strings);
   if (errors.length) { showMsg(`Can't upload: ${errors[0]}`, "error"); return; }
+  const rates = currentBonusRates();
+  if (!rates) return;
   const btn = $("editor-upload");
   if (btn) btn.disabled = true;
   showMsg("Uploading…");
   try {
     const res = await api("maps/custom", {
       method: "POST",
-      body: { title, author: ($("editor-author")?.value || "").trim(), rows: strings },
+      body: { title, author: ($("editor-author")?.value || "").trim(), rows: strings, bonusRates: rates },
     });
     showMsg(`Uploaded "${res.map.title}" by ${res.map.author} — now in Community Maps`, "ok");
     await loadCommunity();
@@ -246,7 +327,9 @@ function playDraft(players) {
   const strings = rowsToStrings();
   const errors = validateRows(strings);
   if (errors.length) { showMsg(`Can't play: ${errors[0]}`, "error"); return; }
-  if (onPlayRef) onPlayRef(strings, players);
+  const rates = currentBonusRates();
+  if (!rates) return;
+  if (onPlayRef) onPlayRef(strings, players, rates);
 }
 
 async function loadCommunity() {
@@ -288,19 +371,40 @@ async function loadCommunity() {
       playBtn.textContent = "PLAY";
       loadBtn.addEventListener("click", () => {
         setMap(map.rows);
+        setBonusRates(map.bonusRates);
         const titleInput = $("editor-title");
         const authorInput = $("editor-author");
         if (titleInput) titleInput.value = map.title || "";
         if (authorInput && !authorInput.disabled) authorInput.value = map.author || "";
-        showMsg(`Loaded "${map.title}" into the editor`, "ok");
+        showMsg(`Loaded "${map.title}" into the editor with its bonus drop chances`, "ok");
       });
       playBtn.addEventListener("click", () => {
         const mapRows = Array.isArray(map.rows) ? map.rows : [];
         const errors = validateRows(mapRows);
         if (errors.length) { showMsg(`Stored map failed validation: ${errors[0]}`, "error"); return; }
-        if (onPlayRef) onPlayRef(mapRows, "solo");
+        if (onPlayRef) onPlayRef(mapRows, "solo", normalizeBonusRates(map.bonusRates));
       });
       btns.append(loadBtn, playBtn);
+      if (map.mine === true) {
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "community-delete";
+        deleteBtn.textContent = "DELETE";
+        deleteBtn.addEventListener("click", async () => {
+          const ok = window.confirm(`Delete "${map.title || "this map"}"? This cannot be undone.`);
+          if (!ok) return;
+          deleteBtn.disabled = true;
+          try {
+            await api(`maps/custom?id=${encodeURIComponent(map.id)}`, { method: "DELETE" });
+            showMsg(`Deleted "${map.title || "map"}"`, "ok");
+            await loadCommunity();
+          } catch (err) {
+            deleteBtn.disabled = false;
+            showMsg(`Delete failed: ${err.message}`, "error");
+          }
+        });
+        btns.append(deleteBtn);
+      }
       item.append(info, btns);
       box.append(item);
     }
@@ -354,6 +458,7 @@ export function initEditor({ menu, onPlay } = {}) {
   menuRef = menu;
   onPlayRef = onPlay;
   buildGrid();
+  buildBonusControls();
   document.querySelectorAll("#editor-palette [data-paint]").forEach((btn) => {
     btn.addEventListener("click", () => {
       setBrush(btn.dataset.paint);
