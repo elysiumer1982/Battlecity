@@ -676,3 +676,30 @@ Validation
     (title, setup, results table/latency bars, per-IP throttle rule, provider failover, limits &
     next steps, summary) with deterministic Chrome CDP frames + ffmpeg encode. Linked from
     README and docs/MONITORING.md; source frames/audio remain in temp (not committed).
+- M41: done. Map editor and community map uploads (v0.14.0):
+  * Backend: migration `005_custom_maps.sql` creates `bc_custom_maps` (id, nullable user_id FK,
+    author, title, rows JSON, created_at); `api/src/CustomMaps.php` validates custom maps
+    (17x13 allowed tiles, fixed eagle 16,6, five spawns empty, all five spawns can reach every
+    non-S/W/E tile, eagle has reachable non-hard neighbor), cleans title/author, rate-limits
+    uploads (20 / 10 min / IP) and provides list/get/create; `api/index.php` adds
+    `GET /api/maps/custom` (`limit` or `id`) and `POST /api/maps/custom` (optional Bearer token
+    attributes author to account username, guest author allowed). Export/import data scripts
+    include bc_custom_maps with dedupe; installer cleanup removes `smoke_*` custom maps.
+  * Game: `Game.start` supports `{custom:true, map}` as `playMode="custom"`; custom maps use
+    the 17x13 grid, end in victory after clearing 20 enemies and are unranked (`checkRun` skips
+    custom runs).
+  * Editor UI: main menu gains **EDITOR** (6 items; CAMPAIGN/SURVIVAL/SCORES/EDITOR/HELP/OPTIONS,
+    MAIN_Y=86/step=19); full-screen `#editor-modal` with 13x17 paint grid (empty/brick/steel/
+    water/bush/ice), locked eagle/spawn markers (E/P/A/X), pointer paint/drag/right-click erase,
+    palette, template/clear, title + guest author, upload status, solo/co-op test play,
+    community list with LOAD/PLAY/REFRESH, responsive mobile layout. `editor.js` validates
+    drafts locally (same rules) and API uploads; main wires editor overlay into menu sync and
+    `startCustomMap`.
+  * Validation: PHP lint + validation fixtures (empty valid, steel valid, wrong eagle/spawn/
+    sealed/walled invalid, base ring valid); Node custom game stageclear -> victory; headless
+    Chrome desktop 1280x900 editor test (6-item menu fit, 221 tiles, markers, palette,
+    single/drag paint, wall validation rejection, erase, locked spawn, upload with title error
+    then success, community refresh/Load/Play, custom game rows + no score prompt on victory,
+    zero runtime errors) and mobile 390x844 fit (grid fully within viewport, scrollable overlay,
+    community loaded); screenshots reviewed. Migration applied live, API/web deployed and
+    verified (docs/API.md/README/HOSTING updated; smoke test 28 checks).

@@ -81,8 +81,8 @@ export class Game {
   // keeps going through randomly generated stages instead of the 3 campaign stages.
   start(players = "solo", options = {}) {
     this.mode = players === "coop" ? "coop" : "solo";
-    this.playMode = options.survival ? "survival" : "campaign";
-    this.survivalRows = options.survival ? (options.map || this.levels[0]) : null;
+    this.playMode = options.custom ? "custom" : (options.survival ? "survival" : "campaign");
+    this.survivalRows = (options.survival || options.custom) ? (options.map || this.levels[0]) : null;
     this.nextSurvivalMap = null;
     this.reset();
   }
@@ -126,7 +126,7 @@ export class Game {
 
   startStage(index, rowsOverride = null) {
     this.stage = index;
-    const rows = this.playMode === "survival"
+    const rows = (this.playMode === "survival" || this.playMode === "custom")
       ? (rowsOverride || this.survivalRows || this.levels[0])
       : this.levels[index];
     this.grid = parseLevel(rows, index);
@@ -184,7 +184,9 @@ export class Game {
     if (this.state === "stageclear") {
       this.timer -= dt;
       if (this.timer <= 0) {
-        if (this.playMode === "survival") {
+        if (this.playMode === "custom") {
+          this.state = "victory";
+        } else if (this.playMode === "survival") {
           if (this.nextSurvivalMap) {
             const rows = this.nextSurvivalMap;
             this.nextSurvivalMap = null;

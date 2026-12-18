@@ -5,6 +5,7 @@ require_once __DIR__ . '/src/Db.php';
 require_once __DIR__ . '/src/Host.php';
 require_once __DIR__ . '/src/Monitor.php';
 require_once __DIR__ . '/src/Maps.php';
+require_once __DIR__ . '/src/CustomMaps.php';
 
 const MAX_SCORE = 24000;      // 3 stages x 20 enemies x 400 points (armor), with headroom checked per kill below
 const MAX_KILLS = 60;         // 3 stages x 20 enemies
@@ -581,6 +582,33 @@ function handle_monitoring(): void
     }
 }
 
+function handle_custom_maps_get(): void
+{
+    if (isset($_GET['id']) && ctype_digit((string)$_GET['id'])) {
+        $map = custom_map_get((int)$_GET['id']);
+        if ($map === null) {
+            fail(404, 'custom map not found');
+        }
+        send(200, ['map' => $map]);
+        return;
+    }
+    $limit = isset($_GET['limit']) && ctype_digit((string)$_GET['limit']) ? (int)$_GET['limit'] : 24;
+    send(200, ['maps' => custom_map_list($limit)]);
+}
+
+function handle_custom_map_upload(): void
+{
+    $user = current_user();
+    $in = json_body();
+    $result = custom_map_create($in, $user, (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    if (!$result['ok']) {
+        if ($result['status'] === 429) fail(429, (string)$result['error']);
+        if ($result['status'] === 422) fail(422, (string)$result['error']);
+        fail(500, (string)($result['error'] ?? 'map upload failed'));
+    }
+    send(201, ['ok' => true, 'map' => $result['map']]);
+}
+
 function route(): void
 {
     $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
@@ -607,6 +635,8 @@ function route(): void
         'POST /scores' => 'handle_submit_score',
         'GET /scores' => 'handle_leaderboard',
         'POST /maps/survival' => 'handle_survival_map',
+        'GET /maps/custom' => 'handle_custom_maps_get',
+        'POST /maps/custom' => 'handle_custom_map_upload',
     ];
     $key = "$method $path";
     if (!isset($routes[$key])) fail(404, 'not found');

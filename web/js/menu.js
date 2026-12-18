@@ -18,9 +18,9 @@ const POWER_STYLE = {
   melt: ["#ff8a65", "M"],
 };
 
-const MAIN_ITEMS = ["CAMPAIGN", "SURVIVAL", "SCORES", "HELP", "OPTIONS"];
-const MAIN_Y = 94;
-const MAIN_STEP = 20;
+const MAIN_ITEMS = ["CAMPAIGN", "SURVIVAL", "SCORES", "EDITOR", "HELP", "OPTIONS"];
+const MAIN_Y = 86;
+const MAIN_STEP = 19;
 const PLAYER_ITEMS = ["1 PLAYER", "2 PLAYERS (AI CO-OP)", "BACK"];
 const OPTION_ROWS = 3; // SOUND, VIBRATION, BACK
 const HELP_PAGES = 3; // MODES, BONUSES, ENEMIES
@@ -28,7 +28,7 @@ const HELP_PAGES = 3; // MODES, BONUSES, ENEMIES
 export class Menu {
   constructor() {
     this.active = true;
-    this.screen = "main"; // "main" | "players" | "scores" | "help" | "options"
+    this.screen = "main"; // "main" | "players" | "scores" | "editor" | "help" | "options"
     this.index = 0; // main menu selection
     this.playersIndex = 0; // players submenu selection
     this.pendingPlay = "campaign"; // "campaign" | "survival" chosen in the main menu
@@ -66,9 +66,11 @@ export class Menu {
         this.screen = "scores";
         this.scoresQuery = "";
       } else if (this.index === 3) {
+        this.screen = "editor";
+      } else if (this.index === 4) {
         this.screen = "help";
         this.helpPage = 0;
-      } else if (this.index === 4) {
+      } else if (this.index === 5) {
         this.screen = "options";
         this.optionIndex = 0;
       }
@@ -233,6 +235,17 @@ export class Menu {
       ctx.font = "8px monospace";
       ctx.fillText("UP/DOWN: SELECT  /  ENTER: CHANGE", 128, 208);
       ctx.fillText("ESC: BACK", 128, 220);
+    } else if (this.screen === "editor") {
+      ctx.fillStyle = "#90caf9";
+      ctx.font = "bold 12px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("MAP EDITOR", 128, 86);
+      ctx.fillStyle = "#78909c";
+      ctx.font = "8px monospace";
+      ctx.fillText("OPENING COMMUNITY MAP EDITOR...", 128, 112);
+      ctx.fillStyle = "#f2c94c";
+      ctx.font = "bold 10px monospace";
+      ctx.fillText("BACK", 128, 222);
     } else if (this.screen === "scores") {
       ctx.fillStyle = "#90caf9";
       ctx.font = "bold 12px monospace";
@@ -353,12 +366,12 @@ export class Menu {
     if (this.screen === "main") {
       for (let i = 0; i < MAIN_ITEMS.length; i++) {
         const itemY = MAIN_Y + i * MAIN_STEP;
-        if (y >= itemY - 4 && y <= itemY + 16 && x >= 36 && x <= 220) {
+        if (y >= itemY - 3 && y <= itemY + 15 && x >= 36 && x <= 220) {
           this.index = i;
           return this.confirm();
         }
       }
-    } else if (this.screen === "scores") {
+    } else if (this.screen === "scores" || this.screen === "editor") {
       if (y >= 198) this.back();
     } else if (this.screen === "players") {
       for (let i = 0; i < PLAYER_ITEMS.length; i++) {

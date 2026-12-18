@@ -29,6 +29,8 @@ Tokens are random 32 bytes, stored as SHA-256 hashes in `bc_tokens`, and expire 
 | POST | `/scores` | yes | `{"score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign"}` | `201 {"id":1,"rank":1,"username":"..."}` |
 | GET | `/scores` | no | `?limit=10` (1-50), optional `&username=<login>` | `200 {"scores":[{"username":"...","score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign","created_at":"...","rank":1}],"username":null}` |
 | POST | `/maps/survival` | no | `{"theme":"...","difficulty":1}` (both optional) | `200 {"ok":true,"rows":["...17 rows..."],"meta":{"source":"ai|fallback","provider":"gemini","model":"...","theme":"...","seed":123,"attempts":1,"stats":{...}}}` |
+| GET | `/maps/custom` | no | `?limit=24` (1-50) or `?id=1` | `200 {"maps":[{"id":1,"title":"...","author":"...","rows":["...17 rows..."],"created_at":"..."}]}` or `200 {"map":{...}}`; unknown id `404` |
+| POST | `/maps/custom` | optional | `{"title":"My map","author":"guest","rows":["...17 rows..."]}` | `201 {"ok":true,"map":{"id":2,"title":"...","author":"...","rows":[...],"created_at":"..."}}` |
 
 ## Validation
 
@@ -58,6 +60,27 @@ Leaderboard:
 - optional `username` query trims to 20 chars and filters rows by case-insensitive login
   substring; `rank` is still the player's rank on the full board and the response echoes the
   filter as `username` (`null` when unfiltered). Unknown logins return `{"scores":[],"username":"..."}`.
+
+## Custom maps (map editor)
+
+`POST /maps/custom` stores a user-created 17x13 map from the in-game map editor so everyone
+can load and play it; `GET /maps/custom` lists up to `limit` (1-50, default 24) newest-first
+maps with their rows, and `?id=<id>` returns one map. Authentication is optional: uploads with
+a valid Bearer token are credited to the signed-in username; guest uploads use `author`
+(default `guest`).
+
+Validation:
+
+- `rows`: exactly 17 strings of 13 characters from `. B S W T I E`
+- exactly one eagle `E`, fixed at row 16 col 6
+- all enemy spawns `(0,0) (0,6) (0,12)`, player spawn `(16,9)` and ally spawn `(16,3)` must be `.`
+- every non-steel/water/eagle tile must be reachable from every one of those five spawns
+  through non-`S/W/E` tiles (bricks count as destructible/passable), and the eagle must have
+  at least one reachable non-hard neighbor (not completely sealed by steel/water)
+- `title`: 1-40 characters (control characters collapsed/trimmed)
+- guest `author`: 1-20 characters `A-Z a-z 0-9 _ . -` (whitespace allowed), default `guest`
+- uploads are rate limited to 20 per 10 minutes per IP (`429` when exceeded)
+- custom maps are community/unranked content: playing one does not submit a score
 
 ## Survival maps and MCP
 

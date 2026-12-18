@@ -43,8 +43,14 @@ try {
         $tables = $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
         echo json_encode(['ok' => true, 'action' => 'install', 'applied' => $applied, 'tables' => $tables]);
     } elseif ($action === 'cleanup') {
+        $deletedMaps = 0;
+        try {
+            $deletedMaps = $pdo->exec("DELETE FROM bc_custom_maps WHERE author LIKE 'smoke\\_%'");
+        } catch (Throwable $e) {
+            // custom maps table may not exist on an older schema
+        }
         $deleted = $pdo->exec("DELETE FROM bc_users WHERE username LIKE 'smoke\\_%'");
-        echo json_encode(['ok' => true, 'action' => 'cleanup', 'deleted' => $deleted]);
+        echo json_encode(['ok' => true, 'action' => 'cleanup', 'deleted' => $deleted, 'deleted_maps' => $deletedMaps]);
     } else {
         throw new RuntimeException('unknown action');
     }

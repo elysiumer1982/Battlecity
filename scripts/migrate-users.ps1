@@ -214,7 +214,7 @@ try {
   if (-not $import.ok) { Fail "importer failed: $($import.error)" }
   Write-Output "      users inserted: $($import.users_inserted), updated: $($import.users_updated)"
   Write-Output "      scores inserted: $($import.scores_inserted), already present: $($import.scores_skipped)"
-  Write-Output "      tokens inserted: $($import.tokens_inserted), migration rows copied: $($import.migrations_copied)"
+  Write-Output "      tokens inserted: $($import.tokens_inserted), custom maps inserted: $($import.custom_maps_inserted), migration rows copied: $($import.migrations_copied)"
 
   Write-Output "[4/4] Verifying the new host..."
   $health = Invoke-WithRetry {

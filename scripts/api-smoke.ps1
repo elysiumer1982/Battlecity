@@ -84,6 +84,23 @@ Expect 'leaderboard can search by login substring' ($search.status -eq 200 -and 
 $ghostSearch = Call GET '/scores?username=smoke_no_such_login_xyz'
 Expect 'leaderboard search returns no rows for unknown login' ($ghostSearch.status -eq 200 -and @($ghostSearch.body.scores).Count -eq 0) "rows=$(@($ghostSearch.body.scores).Count)"
 
+$mapRows = @()
+for ($i = 0; $i -lt 16; $i++) { $mapRows += '.............' }
+$mapRows += '......E......'
+$customList = Call GET '/maps/custom?limit=5'
+Expect 'custom map list is public (200)' ($customList.status -eq 200 -and $null -ne $customList.body.maps) "status=$($customList.status)"
+$badMap = Call POST '/maps/custom' @{ title = 'bad'; rows = @('.............') } $token
+Expect 'invalid custom map is rejected (422)' ($badMap.status -eq 422) "status=$($badMap.status)"
+$upload = Call POST '/maps/custom' @{ title = 'Smoke test map'; author = 'ignored'; rows = $mapRows } $token
+Expect 'custom map upload is attributed to signed-in user (201)' ($upload.status -eq 201 -and $upload.body.map.author -eq $user -and $upload.body.map.rows.Count -eq 17 -and $upload.body.map.rows[16] -eq '......E......') "status=$($upload.status) author=$($upload.body.map.author)"
+$listAfter = Call GET '/maps/custom?limit=30'
+$foundMap = @($listAfter.body.maps | Where-Object { $_.id -eq $upload.body.map.id })
+Expect 'uploaded custom map appears in community list' ($listAfter.status -eq 200 -and $foundMap.Count -eq 1 -and $foundMap[0].title -eq 'Smoke test map') "status=$($listAfter.status) found=$($foundMap.Count)"
+$single = Call GET ("/maps/custom?id=" + $upload.body.map.id)
+Expect 'single custom map can be fetched by id' ($single.status -eq 200 -and $single.body.map.id -eq $upload.body.map.id -and $single.body.map.rows.Count -eq 17) "status=$($single.status)"
+$missing = Call GET '/maps/custom?id=99999999'
+Expect 'unknown custom map id returns 404' ($missing.status -eq 404) "status=$($missing.status)"
+
 $out = Call POST '/logout' $null $token
 Expect 'logout returns 200' ($out.status -eq 200)
 $after = Call GET '/me' $null $token
