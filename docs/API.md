@@ -31,7 +31,7 @@ Tokens are random 32 bytes, stored as SHA-256 hashes in `bc_tokens`, and expire 
 | POST | `/maps/survival` | no | `{"theme":"...","difficulty":1}` (both optional) | `200 {"ok":true,"rows":["...17 rows..."],"meta":{"source":"ai|fallback","provider":"gemini","model":"...","theme":"...","seed":123,"attempts":1,"stats":{...}}}` |
 | GET | `/maps/custom` | optional | `?limit=24` (1-50) or `?id=1`; Bearer token adds `mine` | `200 {"maps":[{"id":1,"title":"...","author":"...","rows":["...17 rows..."],"bonusRates":{"star":12,"helmet":3,"clock":3,"grenade":3,"shovel":3,"life":3,"frost":3,"melt":3},"bonusSpawns":[[row,col],...],"bonusLifetime":24,"enemyCounts":{"basic":14,"fast":4,"armor":2},"mine":false,"created_at":"..."}]}` or `200 {"map":{...}}`; unknown id `404` |
 | POST | `/maps/custom` | optional | `{"title":"My map","author":"guest","rows":["...17 rows..."],"bonusRates":{...},"bonusSpawns":[[1,1]],"bonusLifetime":45,"enemyCounts":{"basic":3,"fast":2,"armor":1}}` (all settings optional) | `201 {"ok":true,"map":{"id":2,"title":"...","author":"...","rows":[...],"bonusRates":{...},"bonusSpawns":[[1,1]],"bonusLifetime":45,"enemyCounts":{"basic":3,"fast":2,"armor":1},"mine":true,"created_at":"..."}}` |
-| POST | `/maps/custom/generate` | no | `{"description":"frozen lake with narrow bridges"}` (1-500 chars) | `200 {"ok":true,"title":"...","rows":["...17 rows..."],"meta":{"source":"ai|fallback","provider":"gemini-proxy","model":"...","description":"...","seed":123,"attempts":1,"stats":{...}}}`; invalid/empty/too-long description `422`; rate limit `429` |
+| POST | `/maps/custom/generate` | no | `{"description":"frozen lake with 30 fast enemies, frequent star bonuses lasting 45s"}` (1-500 chars) | `200 {"ok":true,"title":"...","rows":["...17 rows..."],"enemyCounts":{"basic":8,"fast":18,"armor":4},"bonusRates":{"star":20,"helmet":4,...},"bonusLifetime":45,"bonusSpawns":[[row,col],...],"meta":{"source":"ai|fallback","provider":"gemini-proxy","model":"...","description":"...","seed":123,"attempts":1,"stats":{...}}}`; invalid/empty/too-long description `422`; rate limit `429` |
 | DELETE | `/maps/custom?id=2` (or JSON `{"id":2}`) | yes | owner only | `200 {"ok":true,"deleted":2}`; missing/revoked token `401`; not found or not owned `404` |
 
 ## Validation
@@ -100,15 +100,18 @@ after every enemy is destroyed; campaign and survival keep their classic 20-enem
 
 `POST /maps/custom/generate` accepts a free-form `description` (1-500 characters after control
 characters/whitespace are normalized) and asks the shared `map_ai` provider failover to design a
-workable custom map matching it. The response includes a clean 1-40 character `title`, validated
-`rows` and `meta` (`source: ai|fallback`, provider/model, attempts, seed, stats). Invalid model
-output is repaired (fixed eagle/spawns/sealed eagle), retried with `custom_map_validate()` errors
-as feedback, and finally replaced by a validated local procedural fallback, so the endpoint always
-returns a map accepted by the editor. Generation is rate limited to 20 requests per 10 minutes per
-IP (`429`). It is not authenticated and never stores or uploads a map: the editor loads the rows
-into the grid, resets bonus/enemy settings to defaults, and the user edits and explicitly uploads
-if they want to keep it. Prompt rules, long-term invariants and MCP tools are documented in
-`docs/MAPS.md`.
+workable custom map AND its gameplay settings matching it. The response includes a clean 1-40
+character `title`, validated `rows`, `enemyCounts` (basic/fast/armor counts, total 1-100),
+`bonusRates` (8 keys `0-100`, total <=100), `bonusLifetime` (1-600 seconds), `bonusSpawns`
+(valid `[row,col]` pairs on empty/ice tiles, `[]` for random) and `meta` (`source: ai|fallback`,
+provider/model, attempts, seed, stats). Invalid model output—layout or settings—is repaired
+(fixed eagle/spawns/sealed eagle), retried with validator errors as feedback, and finally
+replaced by a validated local fallback whose settings are derived from the description keywords,
+so the endpoint always returns an upload-valid map bundle. Generation is rate limited to 20
+requests per 10 minutes per IP (`429`). It is not authenticated and never stores or uploads a map:
+the editor loads rows + suggested title + generated enemy/bonus settings (including any bonus
+spawn markers), the user edits anything, and explicitly uploads if they want to keep it. Prompt
+rules, long-term invariants and MCP tools are documented in `docs/MAPS.md`.
 
 Validation:
 
@@ -151,7 +154,7 @@ The same generator is exposed as a stateless MCP endpoint at `api/mcp.php`
 - `create_survival_map {theme?, difficulty?}` → `{rows, meta}`
 - `validate_survival_map {rows}` → `{valid, errors, stats}`
 - `get_map_prompt {}` → system/spec prompts, theme list, example user prompt
-- `create_editor_map {description}` -> `{title, rows, meta}` (validated map-editor custom map from a 1-500 char description; never saves/uploads)
+- `create_editor_map {description}` -> `{title, rows, enemyCounts, bonusRates, bonusLifetime, bonusSpawns, meta}` (validated map-editor map + settings from a 1-500 char description; never saves/uploads)
 - `validate_editor_map {rows}` -> `{valid, errors, stats}` (custom/editor map rules)
 - `get_editor_map_prompt {}` -> system/spec prompts, long-term rules, example and output format
 

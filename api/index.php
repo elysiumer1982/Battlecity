@@ -633,6 +633,10 @@ function handle_custom_map_generate(): void
         'ok' => true,
         'title' => $result['title'],
         'rows' => $result['rows'],
+        'enemyCounts' => $result['enemyCounts'],
+        'bonusRates' => $result['bonusRates'],
+        'bonusLifetime' => $result['bonusLifetime'],
+        'bonusSpawns' => $result['bonusSpawns'],
         'meta' => $result['meta'],
     ]);
 }

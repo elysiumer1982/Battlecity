@@ -95,7 +95,7 @@ function mcp_tools(): array
         ],
         [
             'name' => 'create_editor_map',
-            'description' => 'Generate a new, validated 17x13 custom map for the BattleCity map editor from a free-form description using the configured map_ai providers and return {title, rows, meta}. Invalid model output is repaired, retried with validator feedback, then replaced by a validated local fallback. Generation never saves/uploads the map.',
+            'description' => 'Generate a new, validated 17x13 custom map AND gameplay settings for the BattleCity map editor from a free-form description using the configured map_ai providers: returns {title, rows, enemyCounts, bonusRates, bonusLifetime, bonusSpawns, meta}. Description settings (enemy count/types, bonus rates/lifetime/spawn places) are validated by the same rules as uploads; invalid model output is repaired, retried, then replaced by a validated local fallback. Generation never saves/uploads the map.',
             'inputSchema' => [
                 'type' => 'object',
                 'properties' => [
@@ -235,9 +235,12 @@ switch ($method) {
                     'system_prompt' => editor_map_system_prompt(),
                     'specification' => editor_map_spec(),
                     'long_term_rules' => editor_map_long_term_rules(),
-                    'user_prompt_example' => editor_map_user_prompt('frozen lake with narrow bridges and a central steel bunker', 424242),
-                    'example' => ['title' => 'Twin canals with steel bunkers', 'rows' => editor_map_example_rows()],
-                    'output_format' => '{"title":"...1-40 chars...","rows":["...13 chars...", ... 17 rows]}',
+                    'user_prompt_example' => editor_map_user_prompt('frozen lake with narrow bridges, a central steel bunker and lots of fast enemies', 424242),
+                    'example' => array_merge(
+                        ['title' => 'Twin canals with steel bunkers', 'rows' => editor_map_example_rows()],
+                        editor_map_example_settings()
+                    ),
+                    'output_format' => '{"title":"...1-40 chars...","rows":["...13 chars...", ... 17 rows],"enemyCounts":{"basic":14,"fast":4,"armor":2},"bonusRates":{"star":12,"helmet":3,"clock":3,"grenade":3,"shovel":3,"life":3,"frost":3,"melt":3},"bonusLifetime":24,"bonusSpawns":[[row,col],...]}',
                 ];
             } elseif ($name === 'validate_editor_map') {
                 $rows = $args['rows'] ?? null;
@@ -251,7 +254,15 @@ switch ($method) {
                     $isError = true;
                 } else {
                     $result = generate_editor_map($desc['description'], ['transport' => 'mcp']);
-                    $payload = ['title' => $result['title'], 'rows' => $result['rows'], 'meta' => $result['meta']];
+                    $payload = [
+                        'title' => $result['title'],
+                        'rows' => $result['rows'],
+                        'enemyCounts' => $result['enemyCounts'],
+                        'bonusRates' => $result['bonusRates'],
+                        'bonusLifetime' => $result['bonusLifetime'],
+                        'bonusSpawns' => $result['bonusSpawns'],
+                        'meta' => $result['meta'],
+                    ];
                 }
             } else {
                 $payload = ['error' => "unknown tool: $name"];

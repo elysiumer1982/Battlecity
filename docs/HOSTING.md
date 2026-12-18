@@ -222,7 +222,8 @@ Whenever a feature changes what is deployed, update the pipeline and this docume
   editor AI chat panel) uses the existing `map_ai` providers and `mcp.token`; no new config keys
   or DB migrations are needed. Deploy `api/src/EditorMaps.php`, `api/index.php`, `api/mcp.php`
   and the updated web client assets; verify `/api/maps/custom/generate` with a description and
-  check MCP `tools/list` includes the three editor tools.
+  check MCP `tools/list` includes the three editor tools. The endpoint returns `/api/maps/custom/generate`
+  map rows plus generated `enemyCounts`, `bonusRates`, `bonusLifetime` and `bonusSpawns`.
 - Sign up / sign in on the site, save a score, leaderboard updates.
 - `POST <PUBLIC_URL>/api/maps/survival` returns valid rows (`meta.source` = `ai` with a configured
   `map_ai.key`, otherwise `fallback`); the MCP endpoint answers `initialize`/`tools/list` with the
