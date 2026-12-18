@@ -89,7 +89,7 @@ Steps performed:
    replaced), fetches `?t=<token>&tokens=1|0` over HTTPS. The exporter reads the old server's own
    `api/config.php` and returns JSON: `bc_users` (id, username, password_hash, created_at),
    `bc_scores` (id, user_id, score, stage, kills, result, created_at), non-expired `bc_tokens`,
-   `bc_custom_maps` (id, user_id, author, title, rows, created_at) and `bc_migrations`, skipping
+   `bc_custom_maps` (id, user_id, author, title, map_rows, created_at) and `bc_migrations`, skipping
    any table that does not exist.
 2. Saves the raw JSON as a private backup in `.local\migration-backup-<timestamp>.json`
    (git-ignored; contains password hashes and session hashes) and removes the exporter from the

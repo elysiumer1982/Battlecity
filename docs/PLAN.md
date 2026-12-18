@@ -678,7 +678,7 @@ Validation
     README and docs/MONITORING.md; source frames/audio remain in temp (not committed).
 - M41: done. Map editor and community map uploads (v0.14.0):
   * Backend: migration `005_custom_maps.sql` creates `bc_custom_maps` (id, nullable user_id FK,
-    author, title, rows JSON, created_at); `api/src/CustomMaps.php` validates custom maps
+    author, title, map_rows JSON, created_at); `api/src/CustomMaps.php` validates custom maps
     (17x13 allowed tiles, fixed eagle 16,6, five spawns empty, all five spawns can reach every
     non-S/W/E tile, eagle has reachable non-hard neighbor), cleans title/author, rate-limits
     uploads (20 / 10 min / IP) and provides list/get/create; `api/index.php` adds

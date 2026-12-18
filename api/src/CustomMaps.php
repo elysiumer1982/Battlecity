@@ -164,7 +164,7 @@ function custom_map_clean_text(string $value, int $maxLen): string
 
 function custom_map_decode_row(array $row): array
 {
-    $rows = $row['rows'] ?? [];
+    $rows = $row['map_rows'] ?? $row['rows'] ?? [];
     if (is_string($rows)) {
         $decoded = json_decode($rows, true);
         $rows = is_array($decoded) ? $decoded : [];
@@ -181,7 +181,7 @@ function custom_map_decode_row(array $row): array
 function custom_map_list(int $limit = 24): array
 {
     $limit = max(1, min(50, $limit));
-    $stmt = db()->prepare('SELECT id, title, author, rows, created_at FROM bc_custom_maps ORDER BY id DESC LIMIT ?');
+    $stmt = db()->prepare('SELECT id, title, author, map_rows, created_at FROM bc_custom_maps ORDER BY id DESC LIMIT ?');
     $stmt->bindValue(1, $limit, PDO::PARAM_INT);
     $stmt->execute();
     $maps = [];
@@ -193,7 +193,7 @@ function custom_map_list(int $limit = 24): array
 
 function custom_map_get(int $id): ?array
 {
-    $stmt = db()->prepare('SELECT id, title, author, rows, created_at FROM bc_custom_maps WHERE id = ?');
+    $stmt = db()->prepare('SELECT id, title, author, map_rows, created_at FROM bc_custom_maps WHERE id = ?');
     $stmt->execute([$id]);
     $row = $stmt->fetch();
     return is_array($row) ? custom_map_decode_row($row) : null;
@@ -234,7 +234,7 @@ function custom_map_create(array $in, ?array $user, string $ip): array
     if ($jsonRows === false) {
         return ['ok' => false, 'status' => 422, 'map' => null, 'error' => 'map could not be encoded'];
     }
-    $stmt = db()->prepare('INSERT INTO bc_custom_maps (user_id, author, title, rows) VALUES (?, ?, ?, ?)');
+    $stmt = db()->prepare('INSERT INTO bc_custom_maps (user_id, author, title, map_rows) VALUES (?, ?, ?, ?)');
     $stmt->execute([is_array($user) ? (int)$user['id'] : null, $author, $title, $jsonRows]);
     $id = (int)db()->lastInsertId();
     $map = custom_map_get($id);
