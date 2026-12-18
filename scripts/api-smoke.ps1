@@ -3,6 +3,7 @@
 param([string]$Base = 'http://localhost:8090/api')
 
 $ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $failures = 0
 
 function Call([string]$method, [string]$path, $body = $null, [string]$token = '') {
