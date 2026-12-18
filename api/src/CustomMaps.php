@@ -14,9 +14,9 @@ const CUSTOM_MAP_AUTHOR_MAX = 20;
 
 /**
  * Validates a 17x13 custom map: allowed tiles, one fixed eagle, empty spawn cells, and every
- * non-steel/water/eagle cell reachable from all five spawns (bricks count as passable because
- * they can be destroyed). Also requires at least one non-hard neighbor beside the eagle.
- * Returns ['valid' => bool, 'errors' => string[], 'stats' => array].
+ * non-steel/eagle cell reachable from all five spawns (bricks can be destroyed; water is
+ * passable because Frost turns it into ice). Also requires at least one non-hard neighbor
+ * beside the eagle. Returns ['valid' => bool, 'errors' => string[], 'stats' => array].
  */
 function custom_map_validate($rows): array
 {
@@ -58,7 +58,7 @@ function custom_map_validate($rows): array
             elseif ($ch === 'I') $stats['ice']++;
             elseif ($ch === 'T') $stats['bush']++;
             elseif ($ch === '.') $stats['empty']++;
-            if ($ch !== 'S' && $ch !== 'W' && $ch !== 'E') $nonHard++;
+            if ($ch !== 'S' && $ch !== 'E') $nonHard++;
         }
     }
     if ($eagles !== 1) {
@@ -88,7 +88,7 @@ function custom_map_validate($rows): array
                 $idx = $nr * CUSTOM_MAP_COLS + $nc;
                 if ($seen[$idx]) continue;
                 $ch = $grid[$nr][$nc];
-                if ($ch === 'S' || $ch === 'W' || $ch === 'E') continue;
+                if ($ch === 'S' || $ch === 'E') continue;
                 $seen[$idx] = true;
                 $stack[] = [$nr, $nc];
             }
@@ -107,13 +107,13 @@ function custom_map_validate($rows): array
         $nr = $er + $dr;
         $nc = $ec + $dc;
         if ($nr < 0 || $nc < 0 || $nr >= CUSTOM_MAP_ROWS || $nc >= CUSTOM_MAP_COLS) continue;
-        if (!in_array($grid[$nr][$nc], ['S', 'W', 'E'], true)) {
+        if (!in_array($grid[$nr][$nc], ['S', 'E'], true)) {
             $adjacent = true;
             break;
         }
     }
     if (!$adjacent) {
-        $errors[] = 'eagle is completely sealed by steel/water; leave at least one reachable tile beside it';
+        $errors[] = 'eagle is completely sealed by steel; leave at least one reachable tile beside it';
     }
     return ['valid' => !$errors, 'errors' => array_values(array_unique($errors)), 'stats' => $stats];
 }

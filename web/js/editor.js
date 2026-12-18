@@ -140,6 +140,7 @@ function rowsToStrings() {
 }
 
 function validateRows(inputRows) {
+  // Water is treated as passable for reachability because Frost can turn it into ice.
   const errors = [];
   if (!Array.isArray(inputRows) || inputRows.length !== ROWS) return ["map must have 17 rows"];
   const grid = [];
@@ -163,7 +164,7 @@ function validateRows(inputRows) {
         eagles++;
         if (r !== EAGLE.row || c !== EAGLE.col) errors.push("eagle E must be at row 16 col 6");
       }
-      if (ch !== "S" && ch !== "W" && ch !== "E") nonHard++;
+      if (ch !== "S" && ch !== "E") nonHard++; // water is passable via Frost -> ice
     }
   }
   if (eagles !== 1) errors.push("exactly one eagle E is required at row 16 col 6");
@@ -186,7 +187,7 @@ function validateRows(inputRows) {
         const idx = nr * GRID + nc;
         if (seen.has(idx)) continue;
         const ch = grid[nr][nc];
-        if (ch === "S" || ch === "W" || ch === "E") continue;
+        if (ch === "S" || ch === "E") continue;
         seen.add(idx);
         stack.push([nr, nc]);
       }
@@ -203,9 +204,9 @@ function validateRows(inputRows) {
   for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const nr = EAGLE.row + dr, nc = EAGLE.col + dc;
     if (nr < 0 || nc < 0 || nr >= ROWS || nc >= GRID) continue;
-    if (!["S", "W", "E"].includes(grid[nr][nc])) { adjacent = true; break; }
+    if (!["S", "E"].includes(grid[nr][nc])) { adjacent = true; break; }
   }
-  if (!adjacent) errors.push("eagle is completely sealed by steel/water; leave at least one reachable tile beside it");
+  if (!adjacent) errors.push("eagle is completely sealed by steel; leave at least one reachable tile beside it");
   return errors;
 }
 

@@ -74,9 +74,10 @@ Validation:
 - `rows`: exactly 17 strings of 13 characters from `. B S W T I E`
 - exactly one eagle `E`, fixed at row 16 col 6
 - all enemy spawns `(0,0) (0,6) (0,12)`, player spawn `(16,9)` and ally spawn `(16,3)` must be `.`
-- every non-steel/water/eagle tile must be reachable from every one of those five spawns
-  through non-`S/W/E` tiles (bricks count as destructible/passable), and the eagle must have
-  at least one reachable non-hard neighbor (not completely sealed by steel/water)
+- every non-steel/eagle tile must be reachable from every one of those five spawns through
+  non-`S/E` tiles (bricks are destructible; water counts as passable because Frost freezes it
+  into ice), and the eagle must have at least one reachable non-steel neighbor (not completely
+  sealed by steel)
 - `title`: 1-40 characters (control characters collapsed/trimmed)
 - guest `author`: 1-20 characters `A-Z a-z 0-9 _ . -` (whitespace allowed), default `guest`
 - uploads are rate limited to 20 per 10 minutes per IP (`429` when exceeded)

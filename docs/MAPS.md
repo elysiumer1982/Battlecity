@@ -121,13 +121,15 @@ plenty for typical traffic; the fallback generator covers 429 bursts and outages
 System prompt (`survival_map_spec()`):
 
 - 17x13 grid (rows 0..16, columns 0..12), legend: `.` empty, `B` brick (destructible → counts as
-  passable for reachability), `S` steel, `W` water, `T` bush, `I` ice, `E` eagle.
+  passable for reachability), `S` steel, `W` water (passable for reachability because Frost
+  freezes it into ice), `T` bush, `I` ice, `E` eagle.
 - Fixed cells: row 16 = `....BBEBB....`, row 15 = `....BBBBB....`, enemy spawns `(0,0) (0,6) (0,12)`
   empty; player spawn `(16,9)`, ally spawn `(16,3)` are empty via row 16.
-- Reachability: steel/water/eagle never enclose a pocket — flood fill from each of the three enemy
-  spawns and the player spawn through non-`S/W/E` tiles must visit every non-`S/W/E` tile.
-  Open-area rule: flood fill through only `. T I` from each of the five spawns must reach at least
-  20 tiles (no spawn boxed in by bricks).
+- Reachability: steel/eagle never enclose a pocket — flood fill from each of the three enemy
+  spawns and the player spawn through non-`S/E` tiles must visit every non-`S/E` tile. Water `W`
+  counts as passable because the Frost bonus freezes all water into walkable ice.
+  Open-area rule: flood fill through only `. T I W` (bricks/steel/eagle blocked; water passable
+  via Frost) from each of the five spawns must reach at least 20 tiles (no spawn boxed in).
 - Count limits: bricks 18-62, steel 2-16, water 0-10, ice 0-14, bush 0-14.
 - Includes one valid 17-row example map and the exact output shape `{"rows":[...]}` with a
   reminder not to copy the example.

@@ -723,3 +723,20 @@ Validation
     delayed-next-map carry 3; new run resets 0 and makePlayer clamps 0..4. Existing firepower,
     death/respawn, custom game/editor tests pass; JS syntax/level checks pass. Version 0.14.2;
     deployed live and release APK verified.
+- M44: done. Water counts as a passable tile in all map validation/connectivity (Frost bonus
+  turns water into walkable ice):
+  * API survival prompt (`api/src/Maps.php`): W described as passable for reachability because
+    Frost freezes it; hard reachability now blocks only S/E and requires every non-S/E tile
+    reachable from each spawn; open-area rule blocks B/S/E and allows `. T I W`; prompt
+    checklist and clarity text updated. `validate_survival_map`: hard flood blocked `S,E`,
+    open flood blocked `B,S,E`, nonHard counts non-S/E, spawn hard check only S/E.
+  * Offline `web/js/mapgen.js` (`HARD={S,E}`, `openBlocked={B,S,E}`), map editor client
+    `web/js/editor.js` and server `api/src/CustomMaps.php` validation/connectivity/eagle-adjacent
+    checks (only steel/eagle block; water neighbor counts), campaign level checker
+    `scripts/check-levels.mjs` (`HARD={S,E}`, `OPEN_BLOCKED={B,S,E}`), docs MAPS/API/README.
+  * Validation: handcrafted brick/steel-valid map with a 4-water ring pocket is valid in both
+    PHP survival/custom validators and JS mapgen (old rules rejected it); replacing the ring
+    with steel is rejected with walled-off errors in all validators; offline fallback valid;
+    prompt text assertions pass; level checks pass (open/reach counts updated: L1 159/220,
+    L2 139/208, L3 110/202); JS/PHP lint pass. Version 0.14.3; live API/web deployed, water-ring
+    upload accepted via live API then cleaned; APK v0.14.3 verified.
