@@ -1,0 +1,381 @@
+// Map editor and community maps browser. Users paint a 17x13 map, validate it, upload it
+// to POST /api/maps/custom, and load/play maps uploaded by everyone.
+import { api, getToken, getUser } from "./api.js";
+import { GRID, ROWS, EAGLE, ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN, LEVELS } from "./levels.js";
+
+const $ = (id) => document.getElementById(id);
+const ALLOWED = /^[.BSWTIE]+$/;
+const TILE_NAMES = { ".": "empty", B: "brick", S: "steel", W: "water", T: "bush", I: "ice", E: "eagle" };
+const SPAWN_INFO = new Map();
+for (const s of ENEMY_SPAWNS) SPAWN_INFO.set(`${s.row},${s.col}`, { marker: "X", cls: "mk-X", name: "enemy spawn" });
+SPAWN_INFO.set(`${PLAYER_SPAWN.row},${PLAYER_SPAWN.col}`, { marker: "P", cls: "", name: "player spawn" });
+SPAWN_INFO.set(`${ALLY_SPAWN.row},${ALLY_SPAWN.col}`, { marker: "A", cls: "mk-A", name: "ally spawn" });
+
+let menuRef = null;
+let onPlayRef = null;
+let rows = [];
+let brush = ".";
+let painting = false;
+let paintPointer = null;
+let gridBuilt = false;
+let communitySeq = 0;
+
+function emptyMap() {
+  const map = Array.from({ length: ROWS }, () => Array(GRID).fill("."));
+  map[EAGLE.row][EAGLE.col] = "E";
+  return map;
+}
+
+function isLocked(r, c) {
+  return (r === EAGLE.row && c === EAGLE.col) || SPAWN_INFO.has(`${r},${c}`);
+}
+
+function setMap(inputRows) {
+  rows = [];
+  for (let r = 0; r < ROWS; r++) {
+    const s = String((Array.isArray(inputRows) && inputRows[r]) || ".............").slice(0, GRID).padEnd(GRID, ".");
+    rows.push(s.split(""));
+  }
+  rows[EAGLE.row][EAGLE.col] = "E";
+  for (const key of SPAWN_INFO.keys()) {
+    const [r, c] = key.split(",").map(Number);
+    rows[r][c] = ".";
+  }
+  if (gridBuilt) {
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < GRID; c++) updateCell(r, c);
+  }
+}
+
+function updateCell(r, c) {
+  const gridEl = $("editor-grid");
+  if (!gridEl) return;
+  const el = gridEl.children[r * GRID + c];
+  if (!el) return;
+  const ch = rows[r][c];
+  const spawn = SPAWN_INFO.get(`${r},${c}`);
+  if (r === EAGLE.row && c === EAGLE.col) {
+    el.className = "tile t-E";
+    el.textContent = "E";
+    el.setAttribute("aria-label", `row ${r + 1} col ${c + 1}, eagle, locked`);
+  } else if (spawn) {
+    el.className = `tile locked-spawn ${spawn.cls}`.trim();
+    el.textContent = spawn.marker;
+    el.setAttribute("aria-label", `row ${r + 1} col ${c + 1}, ${spawn.name}, locked empty`);
+  } else {
+    el.className = ch === "." ? "tile" : `tile t-${ch}`;
+    el.textContent = "";
+    el.setAttribute("aria-label", `row ${r + 1} col ${c + 1}, ${TILE_NAMES[ch] || ch}`);
+  }
+}
+
+function buildGrid() {
+  const gridEl = $("editor-grid");
+  if (!gridEl) return;
+  gridEl.innerHTML = "";
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < GRID; c++) {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "tile";
+      el.dataset.r = String(r);
+      el.dataset.c = String(c);
+      el.setAttribute("role", "gridcell");
+      gridEl.append(el);
+    }
+  }
+  gridBuilt = true;
+  setMap(LEVELS[0]);
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < GRID; c++) updateCell(r, c);
+
+  gridEl.addEventListener("pointerdown", (e) => {
+    if (!isEditorOpen()) return;
+    const el = e.target.closest(".tile");
+    if (!el) return;
+    e.preventDefault();
+    const r = Number(el.dataset.r), c = Number(el.dataset.c);
+    if (e.button === 2) {
+      paintCell(r, c, ".");
+      return;
+    }
+    painting = true;
+    paintPointer = e.pointerId;
+    paintCell(r, c, brush);
+    try { gridEl.setPointerCapture(e.pointerId); } catch {}
+  });
+  gridEl.addEventListener("pointermove", (e) => {
+    if (!painting || e.pointerId !== paintPointer) return;
+    e.preventDefault();
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const tile = el && el.closest ? el.closest(".tile") : null;
+    if (!tile || !gridEl.contains(tile)) return;
+    paintCell(Number(tile.dataset.r), Number(tile.dataset.c), brush);
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    gridEl.addEventListener(type, (e) => {
+      if (e.pointerId !== paintPointer) return;
+      painting = false;
+      paintPointer = null;
+    });
+  }
+  gridEl.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+
+function paintCell(r, c, ch) {
+  if (!rows.length || isLocked(r, c) || !TILE_NAMES[ch] || ch === "E") return;
+  if (rows[r][c] === ch) return;
+  rows[r][c] = ch;
+  updateCell(r, c);
+}
+
+function setBrush(ch) {
+  if (!TILE_NAMES[ch] || ch === "E") return;
+  brush = ch;
+  document.querySelectorAll("#editor-palette [data-paint]").forEach((btn) => {
+    btn.classList.toggle("selected", btn.dataset.paint === ch);
+  });
+}
+
+function rowsToStrings() {
+  return rows.map((r) => r.join(""));
+}
+
+function validateRows(inputRows) {
+  const errors = [];
+  if (!Array.isArray(inputRows) || inputRows.length !== ROWS) return ["map must have 17 rows"];
+  const grid = [];
+  for (let r = 0; r < ROWS; r++) {
+    const row = typeof inputRows[r] === "string" ? inputRows[r] : "";
+    if (row.length !== GRID) {
+      errors.push(`row ${r} must be 13 characters`);
+      grid.push([]);
+      continue;
+    }
+    if (!ALLOWED.test(row)) errors.push(`row ${r} has invalid tile(s)`);
+    grid.push(row.split(""));
+  }
+  if (errors.length) return errors;
+  let eagles = 0;
+  let nonHard = 0;
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < GRID; c++) {
+      const ch = grid[r][c];
+      if (ch === "E") {
+        eagles++;
+        if (r !== EAGLE.row || c !== EAGLE.col) errors.push("eagle E must be at row 16 col 6");
+      }
+      if (ch !== "S" && ch !== "W" && ch !== "E") nonHard++;
+    }
+  }
+  if (eagles !== 1) errors.push("exactly one eagle E is required at row 16 col 6");
+  const spawns = [...ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN];
+  for (const s of spawns) {
+    if (grid[s.row][s.col] !== ".") errors.push(`spawn row ${s.row} col ${s.col} must be '.'`);
+  }
+  if (errors.length) return errors;
+  const flood = (startR, startC) => {
+    const seen = new Set();
+    const stack = [[startR, startC]];
+    seen.add(startR * GRID + startC);
+    let count = 0;
+    while (stack.length) {
+      const [r, c] = stack.pop();
+      count++;
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nc < 0 || nr >= ROWS || nc >= GRID) continue;
+        const idx = nr * GRID + nc;
+        if (seen.has(idx)) continue;
+        const ch = grid[nr][nc];
+        if (ch === "S" || ch === "W" || ch === "E") continue;
+        seen.add(idx);
+        stack.push([nr, nc]);
+      }
+    }
+    return count;
+  };
+  for (const s of spawns) {
+    const reached = flood(s.row, s.col);
+    if (reached !== nonHard) {
+      errors.push(`from spawn row ${s.row} col ${s.col} only ${reached} of ${nonHard} playable tiles are reachable (walled off area)`);
+    }
+  }
+  let adjacent = false;
+  for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const nr = EAGLE.row + dr, nc = EAGLE.col + dc;
+    if (nr < 0 || nc < 0 || nr >= ROWS || nc >= GRID) continue;
+    if (!["S", "W", "E"].includes(grid[nr][nc])) { adjacent = true; break; }
+  }
+  if (!adjacent) errors.push("eagle is completely sealed by steel/water; leave at least one reachable tile beside it");
+  return errors;
+}
+
+function showMsg(text, kind = "") {
+  const el = $("editor-msg");
+  if (!el) return;
+  el.textContent = text || "";
+  el.classList.toggle("error", kind === "error");
+  el.classList.toggle("ok", kind === "ok");
+}
+
+async function uploadMap() {
+  const title = ($("editor-title")?.value || "").trim();
+  if (!title) { showMsg("Give your map a title first", "error"); $("editor-title")?.focus(); return; }
+  const strings = rowsToStrings();
+  const errors = validateRows(strings);
+  if (errors.length) { showMsg(`Can't upload: ${errors[0]}`, "error"); return; }
+  const btn = $("editor-upload");
+  if (btn) btn.disabled = true;
+  showMsg("Uploading…");
+  try {
+    const res = await api("maps/custom", {
+      method: "POST",
+      body: { title, author: ($("editor-author")?.value || "").trim(), rows: strings },
+    });
+    showMsg(`Uploaded "${res.map.title}" by ${res.map.author} — now in Community Maps`, "ok");
+    await loadCommunity();
+  } catch (err) {
+    showMsg(`Upload failed: ${err.message}`, "error");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function playDraft(players) {
+  const strings = rowsToStrings();
+  const errors = validateRows(strings);
+  if (errors.length) { showMsg(`Can't play: ${errors[0]}`, "error"); return; }
+  if (onPlayRef) onPlayRef(strings, players);
+}
+
+async function loadCommunity() {
+  const box = $("editor-community");
+  if (!box) return;
+  const seq = ++communitySeq;
+  box.textContent = "Loading…";
+  try {
+    const res = await api("maps/custom?limit=30");
+    if (seq !== communitySeq) return;
+    const maps = Array.isArray(res.maps) ? res.maps : [];
+    box.innerHTML = "";
+    if (!maps.length) {
+      const empty = document.createElement("div");
+      empty.className = "community-empty";
+      empty.textContent = "No uploaded maps yet — be the first!";
+      box.append(empty);
+      return;
+    }
+    for (const map of maps) {
+      const item = document.createElement("div");
+      item.className = "community-item";
+      const info = document.createElement("div");
+      info.className = "community-info";
+      const strong = document.createElement("strong");
+      strong.textContent = map.title || "(untitled)";
+      const small = document.createElement("small");
+      const date = String(map.created_at || "").slice(0, 10);
+      small.textContent = `by ${map.author || "guest"}${date ? ` · ${date}` : ""}`;
+      info.append(strong, small);
+      const btns = document.createElement("div");
+      btns.className = "community-btns";
+      const loadBtn = document.createElement("button");
+      loadBtn.type = "button";
+      loadBtn.textContent = "LOAD";
+      const playBtn = document.createElement("button");
+      playBtn.type = "button";
+      playBtn.className = "community-play";
+      playBtn.textContent = "PLAY";
+      loadBtn.addEventListener("click", () => {
+        setMap(map.rows);
+        const titleInput = $("editor-title");
+        const authorInput = $("editor-author");
+        if (titleInput) titleInput.value = map.title || "";
+        if (authorInput && !authorInput.disabled) authorInput.value = map.author || "";
+        showMsg(`Loaded "${map.title}" into the editor`, "ok");
+      });
+      playBtn.addEventListener("click", () => {
+        const mapRows = Array.isArray(map.rows) ? map.rows : [];
+        const errors = validateRows(mapRows);
+        if (errors.length) { showMsg(`Stored map failed validation: ${errors[0]}`, "error"); return; }
+        if (onPlayRef) onPlayRef(mapRows, "solo");
+      });
+      btns.append(loadBtn, playBtn);
+      item.append(info, btns);
+      box.append(item);
+    }
+  } catch (err) {
+    if (seq !== communitySeq) return;
+    box.innerHTML = "";
+    const fail = document.createElement("div");
+    fail.className = "community-empty";
+    fail.textContent = `Community maps unavailable: ${err.message}`;
+    box.append(fail);
+  }
+}
+
+function updateAuthorHint() {
+  const input = $("editor-author");
+  if (!input) return;
+  const user = getToken() && getUser();
+  if (user && user.username) {
+    input.value = "";
+    input.disabled = true;
+    input.placeholder = `signed in as ${user.username}`;
+  } else {
+    input.disabled = false;
+    input.placeholder = "guest";
+  }
+}
+
+export function isEditorOpen() {
+  const modal = $("editor-modal");
+  return Boolean(modal && !modal.hidden);
+}
+
+export function openEditor() {
+  const modal = $("editor-modal");
+  if (!modal) return;
+  modal.hidden = false;
+  updateAuthorHint();
+  loadCommunity();
+}
+
+export function closeEditor() {
+  const modal = $("editor-modal");
+  if (modal) modal.hidden = true;
+  painting = false;
+  paintPointer = null;
+}
+
+export function initEditor({ menu, onPlay } = {}) {
+  menuRef = menu;
+  onPlayRef = onPlay;
+  buildGrid();
+  document.querySelectorAll("#editor-palette [data-paint]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setBrush(btn.dataset.paint);
+      btn.blur();
+    });
+  });
+  $("editor-close")?.addEventListener("click", () => { if (menuRef) menuRef.back(); });
+  $("editor-upload")?.addEventListener("click", uploadMap);
+  $("editor-play-solo")?.addEventListener("click", () => playDraft("solo"));
+  $("editor-play-coop")?.addEventListener("click", () => playDraft("coop"));
+  $("editor-template")?.addEventListener("click", () => {
+    setMap(LEVELS[0]);
+    showMsg("Classic template loaded", "ok");
+  });
+  $("editor-clear")?.addEventListener("click", () => {
+    setMap(emptyMap());
+    showMsg("Map cleared (eagle and spawns kept)", "ok");
+  });
+  $("editor-refresh")?.addEventListener("click", () => loadCommunity());
+  document.addEventListener("keydown", (e) => {
+    if (!isEditorOpen()) return;
+    if (e.key !== "Escape") return;
+    const target = e.target;
+    if (target instanceof HTMLElement && target.closest("input, textarea, select")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (menuRef) menuRef.back();
+  });
+}

@@ -6,6 +6,7 @@ import * as audio from "./audio.js";
 import * as haptics from "./haptics.js";
 import { initAccount, checkRun, isEndPromptOpen } from "./account.js";
 import { initScores, openScores } from "./scores.js";
+import { initEditor, openEditor, closeEditor, isEditorOpen } from "./editor.js";
 import { fetchSurvivalMap } from "./survival.js";
 
 const canvas = document.getElementById("screen");
@@ -138,9 +139,11 @@ function fitScreen() {
 
 let prevMenuScreen = null;
 let scoresVisible = false;
+let editorVisible = false;
 function syncMenuPanels() {
   const screen = menu.active ? menu.screen : null;
   if (screen === prevMenuScreen) return;
+  const previous = prevMenuScreen;
   prevMenuScreen = screen;
   const open = screen === "scores";
   if (scoresPanel) scoresPanel.hidden = !open;
@@ -148,6 +151,14 @@ function syncMenuPanels() {
   if (open !== scoresVisible) {
     scoresVisible = open;
     fitScreen();
+  }
+  const editing = screen === "editor";
+  if (editing && !editorVisible) {
+    editorVisible = true;
+    openEditor();
+  } else if (!editing && (editorVisible || previous === "editor")) {
+    editorVisible = false;
+    closeEditor();
   }
 }
 
@@ -208,6 +219,21 @@ async function startSurvival(players) {
   game.setAllyMode(allyMode);
   syncChrome();
   prefetchNextSurvival(2);
+}
+
+// Play a custom map from the editor/community list. Custom maps are unranked.
+function startCustomMap(rows, players = "solo") {
+  menu.loadingMessage = null;
+  menu.active = false;
+  overlayActive = false;
+  paused = false;
+  resetInputs();
+  survivalNextPromise = null;
+  survivalStarting = false;
+  game.drainEvents();
+  game.start(players === "coop" ? "coop" : "solo", { custom: true, map: rows });
+  game.setAllyMode(allyMode);
+  syncChrome();
 }
 
 function onNeedSurvivalMap() {
@@ -293,6 +319,7 @@ function typingInField(e) {
 window.addEventListener("keydown", (e) => {
   audio.unlock();
   if (typingInField(e)) return;
+  if (isEditorOpen()) return;
   if (isEndPromptOpen()) return;
   if (overlayActive) {
     if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "ArrowLeft" || e.code === "KeyA") {
@@ -388,7 +415,7 @@ if (window.visualViewport) {
 }
 
 canvas.addEventListener("pointerdown", (e) => {
-  if (menu.loadingMessage || isEndPromptOpen()) return;
+  if (menu.loadingMessage || isEndPromptOpen() || isEditorOpen()) return;
   if (menu.active || overlayActive) {
     const rect = canvas.getBoundingClientRect();
     const scaleX = W / rect.width;
@@ -494,6 +521,7 @@ for (const el of [canvas, touch]) {
 
 initAccount();
 initScores(menu);
+initEditor({ menu, onPlay: startCustomMap });
 syncChrome();
 
 // Keep the fit in sync when chrome or menu sections change height (e.g. the score search opens).

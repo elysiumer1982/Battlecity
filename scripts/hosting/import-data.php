@@ -42,6 +42,7 @@ try {
     $users = is_array($t['bc_users'] ?? null) ? $t['bc_users'] : [];
     $scores = is_array($t['bc_scores'] ?? null) ? $t['bc_scores'] : [];
     $tokens = is_array($t['bc_tokens'] ?? null) ? $t['bc_tokens'] : [];
+    $customMaps = is_array($t['bc_custom_maps'] ?? null) ? $t['bc_custom_maps'] : [];
     $migrations = is_array($t['bc_migrations'] ?? null) ? $t['bc_migrations'] : [];
 
     $now = date('Y-m-d H:i:s');
@@ -126,6 +127,40 @@ try {
         $scoresInserted++;
     }
 
+    // Custom maps (map editor uploads): keep author/title/rows and map the uploader user id
+    // when that account was migrated, skipping exact duplicates so re-running is safe.
+    $customMapsInserted = 0;
+    $customMapsSkipped = 0;
+    if ($customMaps !== []) {
+        $findMap = $pdo->prepare('SELECT 1 FROM bc_custom_maps WHERE author = ? AND title = ? AND CAST(rows AS CHAR) = ? AND created_at = ?');
+        $insertMap = $pdo->prepare('INSERT INTO bc_custom_maps (user_id, author, title, rows, created_at) VALUES (?, ?, ?, ?, ?)');
+        foreach ($customMaps as $m) {
+            $author = trim((string)($m['author'] ?? 'guest'));
+            $title = trim((string)($m['title'] ?? ''));
+            $rows = $m['rows'] ?? null;
+            if (is_array($rows)) {
+                $rows = json_encode(array_values($rows), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            }
+            $rows = (string)$rows;
+            $created = (string)($m['created_at'] ?? '');
+            if ($title === '' || $rows === '') {
+                continue;
+            }
+            if ($created === '') {
+                $created = $now;
+            }
+            $findMap->execute([$author, $title, $rows, $created]);
+            if ($findMap->fetchColumn() !== false) {
+                $customMapsSkipped++;
+                continue;
+            }
+            $oldUserId = (int)($m['user_id'] ?? 0);
+            $userId = isset($map[$oldUserId]) ? $map[$oldUserId] : null;
+            $insertMap->execute([$userId, $author, $title, $rows, $created]);
+            $customMapsInserted++;
+        }
+    }
+
     // Sessions: keep non-expired tokens so signed-in clients stay signed in after the move.
     $tokensInserted = 0;
     $insertToken = $pdo->prepare('INSERT IGNORE INTO bc_tokens (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)');
@@ -176,6 +211,8 @@ try {
         'scores_inserted' => $scoresInserted,
         'scores_skipped' => $scoresSkipped,
         'tokens_inserted' => $tokensInserted,
+        'custom_maps_inserted' => $customMapsInserted,
+        'custom_maps_skipped' => $customMapsSkipped,
         'migrations_copied' => $migrationsCopied,
     ]);
 } catch (Throwable $e) {

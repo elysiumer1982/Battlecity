@@ -147,6 +147,7 @@ async function authAndSubmit(kind) {
 // Submits each finished run once: game.runId changes on every restart.
 // Unlogged players are asked once per run whether to sign in/register and submit.
 export function checkRun(game) {
+  if (game.playMode === "custom") return; // custom maps are unranked community maps
   const over = game.state === "gameover" || game.state === "victory";
   if (!over) return;
   if (!isSignedIn()) {

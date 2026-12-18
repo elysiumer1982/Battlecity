@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BattleCity</title>
   <link rel="icon" href="favicon.ico" type="image/x-icon">
-  <link rel="stylesheet" href="css/style.css?v=0.13.1">
+  <link rel="stylesheet" href="css/style.css?v=0.14.0">
 </head>
 <body class="in-menu">
   <main>
@@ -74,7 +74,61 @@
       <p id="end-msg" role="status"></p>
     </div>
   </div>
+  <div id="editor-modal" hidden>
+    <div id="editor-shell">
+      <header class="editor-head">
+        <div>
+          <div class="editor-kicker">BATTLECITY · COMMUNITY MAPS</div>
+          <h2>MAP EDITOR</h2>
+        </div>
+        <button id="editor-close" type="button">&#9664; BACK TO MENU</button>
+      </header>
+      <p class="editor-intro">Paint a 17&times;13 map with bricks, steel, water, bushes and ice. The eagle and spawn tiles are locked; upload it for everyone to play, or test-play your draft right away. Custom maps are unranked.</p>
+      <div class="editor-layout">
+        <section class="editor-board-card">
+          <div id="editor-grid" role="grid" aria-label="Map tiles"></div>
+          <div class="editor-palette" id="editor-palette" role="toolbar" aria-label="Tile brush">
+            <button type="button" class="palette-btn selected" data-paint="."><i class="swatch sw-."></i>EMPTY</button>
+            <button type="button" class="palette-btn" data-paint="B"><i class="swatch sw-B"></i>BRICK</button>
+            <button type="button" class="palette-btn" data-paint="S"><i class="swatch sw-S"></i>STEEL</button>
+            <button type="button" class="palette-btn" data-paint="W"><i class="swatch sw-W"></i>WATER</button>
+            <button type="button" class="palette-btn" data-paint="T"><i class="swatch sw-T"></i>BUSH</button>
+            <button type="button" class="palette-btn" data-paint="I"><i class="swatch sw-I"></i>ICE</button>
+          </div>
+          <div class="editor-legend"><span><b>E</b> eagle (locked)</span><span><b>P</b> player spawn</span><span><b>A</b> ally spawn</span><span><b>X</b> enemy spawn</span><span>Drag to paint &middot; right-click erases</span></div>
+        </section>
+        <section class="editor-side">
+          <div class="editor-panel">
+            <h3>UPLOAD YOUR MAP</h3>
+            <label class="editor-field">Title
+              <input id="editor-title" maxlength="40" placeholder="My fortress" autocomplete="off">
+            </label>
+            <label class="editor-field">Author (guests only)
+              <input id="editor-author" maxlength="20" placeholder="guest" autocomplete="off">
+            </label>
+            <div class="editor-actions">
+              <button id="editor-upload" type="button" class="editor-primary">UPLOAD MAP</button>
+              <button id="editor-play-solo" type="button">PLAY SOLO</button>
+              <button id="editor-play-coop" type="button">PLAY CO-OP</button>
+            </div>
+            <div class="editor-actions editor-actions-sub">
+              <button id="editor-template" type="button">LOAD TEMPLATE</button>
+              <button id="editor-clear" type="button">CLEAR</button>
+            </div>
+            <p id="editor-msg" role="status"></p>
+          </div>
+          <div class="editor-panel">
+            <div class="editor-panel-head">
+              <h3>COMMUNITY MAPS</h3>
+              <button id="editor-refresh" type="button">REFRESH</button>
+            </div>
+            <div id="editor-community">Loading...</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
   <script src="config.js"></script>
-  <script type="module" src="js/main.js?v=0.13.1"></script>
+  <script type="module" src="js/main.js?v=0.14.0"></script>
 </body>
 </html>
