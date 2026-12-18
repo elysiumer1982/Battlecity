@@ -124,7 +124,11 @@ export class Game {
     this.startStage(0);
   }
 
-  startStage(index, rowsOverride = null) {
+  startStage(index, rowsOverride = null, carryOver = false) {
+    // Star/firepower upgrades travel to the next stage/map for each surviving tank;
+    // losing a tank resets its own Star level in killPlayer/tryRespawn.
+    const carriedPlayerStar = carryOver && this.player ? this.player.star || 0 : 0;
+    const carriedAllyStar = carryOver && this.ally ? this.ally.star || 0 : 0;
     this.stage = index;
     const rows = (this.playMode === "survival" || this.playMode === "custom")
       ? (rowsOverride || this.survivalRows || this.levels[0])
@@ -146,18 +150,18 @@ export class Game {
     this.shovelTiles = [];
     this.baseDestroyed = false;
     this.playerMoving = false;
-    this.player = this.makePlayer("player", PLAYER_SPAWN);
-    this.ally = this.mode === "coop" ? this.makePlayer("ally", ALLY_SPAWN) : null;
+    this.player = this.makePlayer("player", PLAYER_SPAWN, carriedPlayerStar);
+    this.ally = this.mode === "coop" ? this.makePlayer("ally", ALLY_SPAWN, carriedAllyStar) : null;
     this.state = "intro";
     this.timer = 2.0;
     this.emit("stagestart", { stage: index });
   }
 
-  makePlayer(type = "player", spawn = PLAYER_SPAWN) {
+  makePlayer(type = "player", spawn = PLAYER_SPAWN, star = 0) {
     return {
       type, team: "player",
       x: spawn.col * TILE, y: spawn.row * TILE,
-      dir: 0, star: 0, shield: 0, alive: true, cooldown: 0, moveTimer: 0, hp: 1,
+      dir: 0, star: Math.max(0, Math.min(STAR_MAX, Number(star) || 0)), shield: 0, alive: true, cooldown: 0, moveTimer: 0, hp: 1,
       think: 0, stuck: 0, detour: 0, detourDir: 0, respawnTimer: 0, slide: 0, slideDir: 0,
       path: [], stepCell: null, goal: null, goalKey: "", pathTimer: 0, dodgeTimer: 0,
     };
@@ -191,12 +195,12 @@ export class Game {
             const rows = this.nextSurvivalMap;
             this.nextSurvivalMap = null;
             this.survivalRows = rows;
-            this.startStage(this.stage + 1, rows);
+            this.startStage(this.stage + 1, rows, true);
           } else {
             this.timer = 0; // wait for the next generated map ("needmap" handler in main.js)
           }
         } else if (this.stage + 1 < this.levels.length) {
-          this.startStage(this.stage + 1);
+          this.startStage(this.stage + 1, null, true);
         } else {
           this.state = "victory";
         }
