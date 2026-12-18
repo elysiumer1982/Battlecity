@@ -132,12 +132,12 @@ try {
     $customMapsInserted = 0;
     $customMapsSkipped = 0;
     if ($customMaps !== []) {
-        $findMap = $pdo->prepare('SELECT 1 FROM bc_custom_maps WHERE author = ? AND title = ? AND CAST(rows AS CHAR) = ? AND created_at = ?');
-        $insertMap = $pdo->prepare('INSERT INTO bc_custom_maps (user_id, author, title, rows, created_at) VALUES (?, ?, ?, ?, ?)');
+        $findMap = $pdo->prepare('SELECT 1 FROM bc_custom_maps WHERE author = ? AND title = ? AND CAST(map_rows AS CHAR) = ? AND created_at = ?');
+        $insertMap = $pdo->prepare('INSERT INTO bc_custom_maps (user_id, author, title, map_rows, created_at) VALUES (?, ?, ?, ?, ?)');
         foreach ($customMaps as $m) {
             $author = trim((string)($m['author'] ?? 'guest'));
             $title = trim((string)($m['title'] ?? ''));
-            $rows = $m['rows'] ?? null;
+            $rows = $m['map_rows'] ?? ($m['rows'] ?? null);
             if (is_array($rows)) {
                 $rows = json_encode(array_values($rows), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             }

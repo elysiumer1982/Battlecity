@@ -30,7 +30,7 @@ try {
         $tables['bc_tokens'] = $pdo->query('SELECT token_hash, user_id, created_at, expires_at FROM bc_tokens WHERE expires_at > NOW() ORDER BY token_hash')->fetchAll();
     }
     if ($has('bc_custom_maps')) {
-        $tables['bc_custom_maps'] = $pdo->query('SELECT id, user_id, author, title, rows, created_at FROM bc_custom_maps ORDER BY id')->fetchAll();
+        $tables['bc_custom_maps'] = $pdo->query('SELECT id, user_id, author, title, map_rows, created_at FROM bc_custom_maps ORDER BY id')->fetchAll();
     }
     if ($has('bc_migrations')) {
         $tables['bc_migrations'] = $pdo->query('SELECT name, applied_at FROM bc_migrations ORDER BY name')->fetchAll();
