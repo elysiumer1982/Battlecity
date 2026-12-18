@@ -1,4 +1,5 @@
 import { HELP } from "./game.js";
+import { APP_VERSION } from "./version.js";
 import { W, H } from "./render.js";
 import { tankSprite, eagleSprite } from "./sprites.js";
 
@@ -178,6 +179,10 @@ export class Menu {
       ctx.font = "8px monospace";
       ctx.fillText("UP/DOWN: SELECT  /  ENTER: START", 128, 202);
       ctx.fillText("TOUCH / CLICK: SELECT", 128, 214);
+
+      ctx.fillStyle = "#5c7a91";
+      ctx.textAlign = "right";
+      ctx.fillText(`APP v${APP_VERSION}`, 240, 230);
     } else if (this.screen === "players") {
       ctx.fillStyle = "#90caf9";
       ctx.font = "bold 9px monospace";

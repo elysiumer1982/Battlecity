@@ -703,3 +703,10 @@ Validation
     zero runtime errors) and mobile 390x844 fit (grid fully within viewport, scrollable overlay,
     community loaded); screenshots reviewed. Migration applied live, API/web deployed and
     verified (docs/API.md/README/HOSTING updated; smoke test 28 checks).
+- M42: done. App version shown on the main menu screen:
+  * Added `web/js/version.js` exporting `APP_VERSION = "0.14.1"` (single browser-side constant;
+    kept in sync with `package.json` and the `?v=` cache query) and imported it in `menu.js`.
+  * Main menu canvas draws `APP v0.14.1` bottom-right (right-aligned at x=240, y=230, 8px
+    monospace `#5c7a91`) beneath the select/start hints; other menu screens unchanged.
+  * Validation: menu render screenshot checked, version constant/query/package consistency
+    confirmed, mobile/desktop menu fit unchanged; deployed live and APK `v0.14.1` verified.
