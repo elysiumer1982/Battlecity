@@ -794,3 +794,15 @@ Validation
     spawn/roster/lifetime/victory tests, JS syntax, PowerShell parse, mock editor CDP tests
     (marker brush/toggle/right-click/clear, lifetime/enemy validation, upload/load/play settings,
     signed-in delete, mobile layout); live checks after migration/deploy and APK verified.
+- M48: done. Fixed MELT making enemies stuck and the ally stop attacking (v0.16.1):
+  * MELT now destroys any tank whose body overlaps a melted ice tile (not only when its
+    center cell is ice), so tanks straddling an ice edge cannot be left frozen overlapping
+    the new water tile.
+  * Drops stale ally navigation after grid changes (melt/frost/shovel/brick hits) and makes
+    the ally skip unreachable power-ups/enemies, pick reachable enemies first, or move to a
+    reachable firing stance aligned with an unreachable enemy; stationary ally aims at a
+    target in both ATTACK and DEFENCE modes. Defend mode no longer paths into unreachable
+    enemy cells.
+  * Docs/version bump to 0.16.1 with `check-version`; regression tests cover straddling
+    melt deaths, navigation resets, reachable goal choice, firing across water and defend
+    fallback. Deployed and APK verified.
