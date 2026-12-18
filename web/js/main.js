@@ -1,13 +1,13 @@
-import { Game } from "./game.js?v=0.14.4";
-import { Menu } from "./menu.js?v=0.14.4";
-import { render, W, H } from "./render.js?v=0.14.4";
-import { Effects } from "./fx.js?v=0.14.4";
-import * as audio from "./audio.js?v=0.14.4";
-import * as haptics from "./haptics.js?v=0.14.4";
-import { initAccount, checkRun, isEndPromptOpen } from "./account.js?v=0.14.4";
-import { initScores, openScores } from "./scores.js?v=0.14.4";
-import { initEditor, openEditor, closeEditor, isEditorOpen } from "./editor.js?v=0.14.4";
-import { fetchSurvivalMap } from "./survival.js?v=0.14.4";
+import { Game } from "./game.js?v=0.15.0";
+import { Menu } from "./menu.js?v=0.15.0";
+import { render, W, H } from "./render.js?v=0.15.0";
+import { Effects } from "./fx.js?v=0.15.0";
+import * as audio from "./audio.js?v=0.15.0";
+import * as haptics from "./haptics.js?v=0.15.0";
+import { initAccount, checkRun, isEndPromptOpen } from "./account.js?v=0.15.0";
+import { initScores, openScores } from "./scores.js?v=0.15.0";
+import { initEditor, openEditor, closeEditor, isEditorOpen } from "./editor.js?v=0.15.0";
+import { fetchSurvivalMap } from "./survival.js?v=0.15.0";
 
 const canvas = document.getElementById("screen");
 const ctx = canvas.getContext("2d");
@@ -221,8 +221,9 @@ async function startSurvival(players) {
   prefetchNextSurvival(2);
 }
 
-// Play a custom map from the editor/community list. Custom maps are unranked.
-function startCustomMap(rows, players = "solo") {
+// Play a custom map from the editor/community list. Custom maps are unranked and use the
+// map's own per-bonus drop percentages.
+function startCustomMap(rows, players = "solo", bonusRates = null) {
   menu.loadingMessage = null;
   menu.active = false;
   overlayActive = false;
@@ -231,7 +232,7 @@ function startCustomMap(rows, players = "solo") {
   survivalNextPromise = null;
   survivalStarting = false;
   game.drainEvents();
-  game.start(players === "coop" ? "coop" : "solo", { custom: true, map: rows });
+  game.start(players === "coop" ? "coop" : "solo", { custom: true, map: rows, bonusRates });
   game.setAllyMode(allyMode);
   syncChrome();
 }

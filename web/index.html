@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BattleCity</title>
   <link rel="icon" href="favicon.ico" type="image/x-icon">
-  <link rel="stylesheet" href="css/style.css?v=0.14.4">
+  <link rel="stylesheet" href="css/style.css?v=0.15.0">
 </head>
 <body class="in-menu">
   <main>
@@ -117,6 +117,24 @@
             </div>
             <p id="editor-msg" role="status"></p>
           </div>
+          <div class="editor-panel" id="editor-bonus-panel">
+            <div class="editor-panel-head">
+              <h3>BONUS DROP CHANCES</h3>
+              <button id="editor-bonus-reset" type="button">RESET DEFAULTS</button>
+            </div>
+            <p class="editor-bonus-help">Percent chance for each bonus to drop per killed enemy on this map. The remaining percentage is no drop; the total must be 100% or less.</p>
+            <div class="editor-bonus-grid" id="editor-bonus-grid">
+              <label class="editor-bonus-field">STAR %<input id="editor-bonus-star" data-bonus="star" type="number" min="0" max="100" step="1" inputmode="numeric" value="12"></label>
+              <label class="editor-bonus-field">HELMET %<input id="editor-bonus-helmet" data-bonus="helmet" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
+              <label class="editor-bonus-field">CLOCK %<input id="editor-bonus-clock" data-bonus="clock" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
+              <label class="editor-bonus-field">GRENADE %<input id="editor-bonus-grenade" data-bonus="grenade" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
+              <label class="editor-bonus-field">SHOVEL %<input id="editor-bonus-shovel" data-bonus="shovel" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
+              <label class="editor-bonus-field">LIFE %<input id="editor-bonus-life" data-bonus="life" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
+              <label class="editor-bonus-field">FROST %<input id="editor-bonus-frost" data-bonus="frost" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
+              <label class="editor-bonus-field">MELT %<input id="editor-bonus-melt" data-bonus="melt" type="number" min="0" max="100" step="1" inputmode="numeric" value="3"></label>
+            </div>
+            <p id="editor-bonus-status" role="status"></p>
+          </div>
           <div class="editor-panel">
             <div class="editor-panel-head">
               <h3>COMMUNITY MAPS</h3>
@@ -129,6 +147,6 @@
     </div>
   </div>
   <script src="config.js"></script>
-  <script type="module" src="js/main.js?v=0.14.4"></script>
+  <script type="module" src="js/main.js?v=0.15.0"></script>
 </body>
 </html>

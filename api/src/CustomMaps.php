@@ -2,7 +2,8 @@
 declare(strict_types=1);
 
 // User-uploaded custom BattleCity maps (map editor). Rows are validated strictly before
-// storage; uploads are rate limited per IP. Storage lives in bc_custom_maps (migration 005).
+// storage; uploads are rate limited per IP. Storage lives in bc_custom_maps (migration 005,
+// with per-map bonus_rates added by migration 006).
 
 const CUSTOM_MAP_ROWS = 17;
 const CUSTOM_MAP_COLS = 13;
@@ -11,6 +12,67 @@ const CUSTOM_MAP_EAGLE = [16, 6];
 const CUSTOM_MAP_SPAWNS = [[0, 0], [0, 6], [0, 12], [16, 3], [16, 9]];
 const CUSTOM_MAP_TITLE_MAX = 40;
 const CUSTOM_MAP_AUTHOR_MAX = 20;
+const CUSTOM_MAP_BONUS_TYPES = ['star', 'helmet', 'clock', 'grenade', 'shovel', 'life', 'frost', 'melt'];
+
+function custom_map_default_bonus_rates(): array
+{
+    return [
+        'star' => 12, 'helmet' => 3, 'clock' => 3, 'grenade' => 3,
+        'shovel' => 3, 'life' => 3, 'frost' => 3, 'melt' => 3,
+    ];
+}
+
+/** Coerces stored JSON (or null/legacy maps) into a safe 8-key percentage map. */
+function custom_map_normalize_bonus_rates($raw): array
+{
+    if (is_string($raw) && $raw !== '') {
+        $decoded = json_decode($raw, true);
+        $raw = is_array($decoded) ? $decoded : null;
+    }
+    if (!is_array($raw)) {
+        return custom_map_default_bonus_rates();
+    }
+    $out = [];
+    foreach (CUSTOM_MAP_BONUS_TYPES as $type) {
+        $v = $raw[$type] ?? 0;
+        $out[$type] = max(0, min(100, is_numeric($v) ? (int)round((float)$v) : 0));
+    }
+    return array_sum($out) > 100 ? custom_map_default_bonus_rates() : $out;
+}
+
+/**
+ * Strict upload validation for bonusRates: null/omitted -> defaults; otherwise an object with
+ * all eight bonus types as integer percentages 0-100 whose total is at most 100 (remainder
+ * is the chance of no bonus drop).
+ */
+function custom_map_parse_bonus_rates($raw): array
+{
+    if ($raw === null) {
+        return ['valid' => true, 'rates' => custom_map_default_bonus_rates(), 'error' => null];
+    }
+    if (!is_array($raw)) {
+        return ['valid' => false, 'rates' => null, 'error' => 'bonusRates must be an object with all 8 bonus chances'];
+    }
+    $rates = [];
+    foreach (CUSTOM_MAP_BONUS_TYPES as $type) {
+        if (!array_key_exists($type, $raw)) {
+            return ['valid' => false, 'rates' => null, 'error' => "bonusRates.$type is required"];
+        }
+        $v = $raw[$type];
+        if (!is_int($v) && !(is_float($v) && floor($v) === $v)) {
+            return ['valid' => false, 'rates' => null, 'error' => "bonusRates.$type must be an integer 0-100"];
+        }
+        $v = (int)$v;
+        if ($v < 0 || $v > 100) {
+            return ['valid' => false, 'rates' => null, 'error' => "bonusRates.$type must be 0-100"];
+        }
+        $rates[$type] = $v;
+    }
+    if (array_sum($rates) > 100) {
+        return ['valid' => false, 'rates' => null, 'error' => 'bonusRates total must be 100 or less'];
+    }
+    return ['valid' => true, 'rates' => $rates, 'error' => null];
+}
 
 /**
  * Validates a 17x13 custom map: allowed tiles, one fixed eagle, empty spawn cells, and every
@@ -162,41 +224,55 @@ function custom_map_clean_text(string $value, int $maxLen): string
     return substr($value, 0, $maxLen);
 }
 
-function custom_map_decode_row(array $row): array
+function custom_map_decode_row(array $row, int $viewerId = 0): array
 {
     $rows = $row['map_rows'] ?? $row['rows'] ?? [];
     if (is_string($rows)) {
         $decoded = json_decode($rows, true);
         $rows = is_array($decoded) ? $decoded : [];
     }
+    $ownerId = isset($row['user_id']) ? (int)$row['user_id'] : 0;
     return [
         'id' => (int)($row['id'] ?? 0),
         'title' => (string)($row['title'] ?? ''),
         'author' => (string)($row['author'] ?? 'guest'),
         'rows' => array_values(array_map(static fn($r): string => (string)$r, is_array($rows) ? $rows : [])),
+        'bonusRates' => custom_map_normalize_bonus_rates($row['bonus_rates'] ?? null),
+        'mine' => $viewerId > 0 && $ownerId === $viewerId,
         'created_at' => (string)($row['created_at'] ?? ''),
     ];
 }
 
-function custom_map_list(int $limit = 24): array
+function custom_map_list(int $limit = 24, int $viewerId = 0): array
 {
     $limit = max(1, min(50, $limit));
-    $stmt = db()->prepare('SELECT id, title, author, map_rows, created_at FROM bc_custom_maps ORDER BY id DESC LIMIT ?');
+    $stmt = db()->prepare('SELECT id, user_id, title, author, map_rows, bonus_rates, created_at FROM bc_custom_maps ORDER BY id DESC LIMIT ?');
     $stmt->bindValue(1, $limit, PDO::PARAM_INT);
     $stmt->execute();
     $maps = [];
     foreach ($stmt->fetchAll() as $row) {
-        $maps[] = custom_map_decode_row($row);
+        $maps[] = custom_map_decode_row($row, $viewerId);
     }
     return $maps;
 }
 
-function custom_map_get(int $id): ?array
+function custom_map_get(int $id, int $viewerId = 0): ?array
 {
-    $stmt = db()->prepare('SELECT id, title, author, map_rows, created_at FROM bc_custom_maps WHERE id = ?');
+    $stmt = db()->prepare('SELECT id, user_id, title, author, map_rows, bonus_rates, created_at FROM bc_custom_maps WHERE id = ?');
     $stmt->execute([$id]);
     $row = $stmt->fetch();
-    return is_array($row) ? custom_map_decode_row($row) : null;
+    return is_array($row) ? custom_map_decode_row($row, $viewerId) : null;
+}
+
+/** Deletes a map only when it belongs to the signed-in user. */
+function custom_map_delete(int $id, int $userId): bool
+{
+    if ($id <= 0 || $userId <= 0) {
+        return false;
+    }
+    $stmt = db()->prepare('DELETE FROM bc_custom_maps WHERE id = ? AND user_id = ?');
+    $stmt->execute([$id, $userId]);
+    return $stmt->rowCount() > 0;
 }
 
 /**
@@ -224,6 +300,10 @@ function custom_map_create(array $in, ?array $user, string $ip): array
             return ['ok' => false, 'status' => 422, 'map' => null, 'error' => 'author: 1-20 letters, digits, spaces or _.-'];
         }
     }
+    $bonusCheck = custom_map_parse_bonus_rates($in['bonusRates'] ?? null);
+    if (!$bonusCheck['valid']) {
+        return ['ok' => false, 'status' => 422, 'map' => null, 'error' => (string)$bonusCheck['error']];
+    }
     $rowsInput = $in['rows'] ?? null;
     $check = custom_map_validate($rowsInput);
     if (!$check['valid']) {
@@ -231,13 +311,15 @@ function custom_map_create(array $in, ?array $user, string $ip): array
     }
     $rows = array_values(array_map(static fn($r): string => (string)$r, $rowsInput));
     $jsonRows = json_encode($rows, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    if ($jsonRows === false) {
+    $jsonRates = json_encode($bonusCheck['rates'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($jsonRows === false || $jsonRates === false) {
         return ['ok' => false, 'status' => 422, 'map' => null, 'error' => 'map could not be encoded'];
     }
-    $stmt = db()->prepare('INSERT INTO bc_custom_maps (user_id, author, title, map_rows) VALUES (?, ?, ?, ?)');
-    $stmt->execute([is_array($user) ? (int)$user['id'] : null, $author, $title, $jsonRows]);
+    $userId = is_array($user) ? (int)$user['id'] : null;
+    $stmt = db()->prepare('INSERT INTO bc_custom_maps (user_id, author, title, map_rows, bonus_rates) VALUES (?, ?, ?, ?, ?)');
+    $stmt->execute([$userId, $author, $title, $jsonRows, $jsonRates]);
     $id = (int)db()->lastInsertId();
-    $map = custom_map_get($id);
+    $map = custom_map_get($id, $userId ?? 0);
     if ($map === null) {
         return ['ok' => false, 'status' => 500, 'map' => null, 'error' => 'map upload failed'];
     }

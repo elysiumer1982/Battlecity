@@ -650,6 +650,29 @@ button {
   border-radius: 6px;
 }
 .community-btns button.community-play { background: #2a6ab5; color: #ffffff; }
+.community-btns button.community-delete { background: #5a2323; color: #ffcdd2; border: 1px solid #7b3030; }
+.editor-bonus-help { margin: 0 0 9px; font-size: 11px; line-height: 1.45; color: #78909c; }
+.editor-bonus-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; }
+.editor-bonus-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: #8aa4b9;
+  font-family: monospace;
+}
+.editor-bonus-field input {
+  background: #0f1820;
+  color: #e3eaf0;
+  border: 1px solid #223746;
+  border-radius: 7px;
+  padding: 5px 7px;
+  font-size: 13px;
+  width: 100%;
+}
+#editor-bonus-status { min-height: 17px; margin: 8px 0 0; font-size: 12px; color: #a5d6a7; }
+#editor-bonus-status.error { color: #ef9a9a; }
+.editor-panel-head button#editor-bonus-reset { background: #14212b; color: #8aa4b9; }
 @media (max-width: 820px) {
   #editor-modal { overflow-x: hidden; }
   #editor-shell { width: 100%; }
