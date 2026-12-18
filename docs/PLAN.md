@@ -740,3 +740,19 @@ Validation
     prompt text assertions pass; level checks pass (open/reach counts updated: L1 159/220,
     L2 139/208, L3 110/202); JS/PHP lint pass. Version 0.14.3; live API/web deployed, water-ring
     upload accepted via live API then cleaned; APK v0.14.3 verified.
+- M45: done. Fixed stale JS modules causing old water-validation errors in editor:
+  * Live host returns `Cache-Control: max-age=31536000` for JS/CSS despite `.htaccess`
+    (confirmed headers), while index.html is no-cache. Only `main.js`/`style.css` URLs carried
+    `?v=`, so nested ES-module imports (`./editor.js`, `./game.js`, ...) stayed cached for a
+    year and old clients rejected water-passable maps (screenshot: 59/140 reachable from
+    old validator omitting water from nonHard).
+  * Added `?v=0.14.4` to every internal relative import across `web/js/*.js` so each release
+    gets fresh module URLs; main.js query bumped; editor header shows `APP v<version>` via
+    version.js (`#editor-kicker`). Added `scripts/check-version.mjs` validating package.json,
+    version.js, index asset queries and every relative import query; Android workflow runs it
+    with `check-levels.mjs`.
+  * Docs HOSTING/README/PLAN updated with host cache behavior and bump checklist. Validation:
+    live headers confirmed cache issue; headless live test with fresh context shows new
+    `editor.js?v=0.14.4`, water-heavy map (full-width water barrier + bush rows + steel patches
+    + base) validates/uploads/plays; check-version/check-levels/syntax pass; deployed and APK
+    v0.14.4 verified.

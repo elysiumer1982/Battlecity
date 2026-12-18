@@ -1,13 +1,13 @@
-import { Game } from "./game.js";
-import { Menu } from "./menu.js";
-import { render, W, H } from "./render.js";
-import { Effects } from "./fx.js";
-import * as audio from "./audio.js";
-import * as haptics from "./haptics.js";
-import { initAccount, checkRun, isEndPromptOpen } from "./account.js";
-import { initScores, openScores } from "./scores.js";
-import { initEditor, openEditor, closeEditor, isEditorOpen } from "./editor.js";
-import { fetchSurvivalMap } from "./survival.js";
+import { Game } from "./game.js?v=0.14.4";
+import { Menu } from "./menu.js?v=0.14.4";
+import { render, W, H } from "./render.js?v=0.14.4";
+import { Effects } from "./fx.js?v=0.14.4";
+import * as audio from "./audio.js?v=0.14.4";
+import * as haptics from "./haptics.js?v=0.14.4";
+import { initAccount, checkRun, isEndPromptOpen } from "./account.js?v=0.14.4";
+import { initScores, openScores } from "./scores.js?v=0.14.4";
+import { initEditor, openEditor, closeEditor, isEditorOpen } from "./editor.js?v=0.14.4";
+import { fetchSurvivalMap } from "./survival.js?v=0.14.4";
 
 const canvas = document.getElementById("screen");
 const ctx = canvas.getContext("2d");

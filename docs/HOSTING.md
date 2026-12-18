@@ -200,6 +200,12 @@ Whenever a feature changes what is deployed, update the pipeline and this docume
 - **New client-side endpoints or host path assumptions**: keep the web client using relative
   `api/` and `web/config.js = ""`; if an absolute base is required, document it for the
   `API_BASE_URL` variable.
+- **Cache-busting releases**: the live host serves `.js`/`.css` with
+  `Cache-Control: max-age=31536000` even though `web/.htaccess` asks for `no-cache`; `index.html`
+  is `no-cache`. Every relative ES-module import in `web/js/*.js` and the `<link>`/`<script>`
+  queries in `web/index.html` therefore carry `?v=<version>`. Bump `package.json`,
+  `web/js/version.js`, `web/index.html`, every module import query and README/tag examples
+  together; run `node scripts/check-version.mjs` (also run in the Android workflow).
 - **Pipeline changes**: validate with `-DryRun`, `php -l scripts/hosting/*.php`, an install test
   on a staging database/host, and update the M13 entry in `docs/PLAN.md`.
 - **Moving hosts**: run `install-hosting.ps1` on the new host, then `migrate-users.ps1`, then

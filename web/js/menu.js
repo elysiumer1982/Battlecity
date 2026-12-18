@@ -1,12 +1,12 @@
-import { HELP } from "./game.js";
-import { APP_VERSION } from "./version.js";
-import { W, H } from "./render.js";
-import { tankSprite, eagleSprite } from "./sprites.js";
+import { HELP } from "./game.js?v=0.14.4";
+import { APP_VERSION } from "./version.js?v=0.14.4";
+import { W, H } from "./render.js?v=0.14.4";
+import { tankSprite, eagleSprite } from "./sprites.js?v=0.14.4";
 
 // Menus are laid out on the classic 256x240 grid and centered vertically on the taller canvas.
 const VY = Math.round((H - 240) / 2);
-import * as audio from "./audio.js";
-import * as haptics from "./haptics.js";
+import * as audio from "./audio.js?v=0.14.4";
+import * as haptics from "./haptics.js?v=0.14.4";
 
 const POWER_STYLE = {
   star: ["#ffd54f", "S"],
