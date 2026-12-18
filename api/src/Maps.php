@@ -38,8 +38,8 @@ You design maps for a Battle City style tank game on a 17x13 grid. Rows are 0..1
 Tile legend (only these characters are allowed):
 . = empty ground (tank can drive)
 B = brick wall (blocks tanks and bullets, but tanks can destroy it by shooting, so it does NOT permanently block an area)
-S = steel wall (blocks tanks and bullets permanently, except player power shots later; treat as a permanent wall for reachability)
-W = water (blocks tanks permanently, bullets fly over it; treat as a permanent wall for reachability)
+S = steel wall (blocks tanks and bullets permanently, except the level-4 red Star shell; treat as a permanent wall for reachability)
+W = water (blocks tanks normally, but the Frost bonus turns all water tiles into walkable ice, so treat W as PASSABLE for reachability rules)
 T = bush/forest (tank can drive through, hides tanks)
 I = ice (tank can drive, makes tanks slide)
 E = eagle base (exactly one, fixed)
@@ -51,8 +51,8 @@ FIXED cells that must match exactly:
 - Player spawn is row 16 column 9 ('.') and AI ally spawn is row 16 column 3 ('.') - both are already '.' from the fixed row 16.
 
 REACHABILITY rules (must all hold, checked strictly after generation):
-1. Treat S, W and E as permanent walls. From EACH enemy spawn (row 0 col 0, row 0 col 6, row 0 col 12) AND from the player spawn (row 16 col 9), moving up/down/left/right without diagonals through any tile that is not S/W/E must visit EVERY non-S/W/E tile of the grid. In other words, steel, water and the eagle must never enclose an unreachable pocket, and no area may be separated by S/W/E walls.
-2. Treat B, S, W and E as walls (only ., T and I are passable). From each of the five spawns (row 0 cols 0/6/12, row 16 cols 3 and 9) at least 20 tiles must be reachable without shooting through any brick. No tank may be boxed in by bricks at spawn.
+1. Treat only S and E as permanent walls (water W is passable because Frost can freeze it into ice; bricks B are destructible). From EACH enemy spawn (row 0 col 0, row 0 col 6, row 0 col 12) AND from the player spawn (row 16 col 9), moving up/down/left/right without diagonals through any tile that is not S/E must visit EVERY non-S/E tile of the grid. In other words, steel and the eagle must never enclose an unreachable pocket, and no area may be separated by S/E walls.
+2. Treat B, S and E as walls (only ., T, I and W are passable; water becomes ice with Frost). From each of the five spawns (row 0 cols 0/6/12, row 16 cols 3 and 9) at least 20 tiles must be reachable without shooting through any brick. No tank may be boxed in by bricks or steel at spawn.
 
 COUNT limits (whole grid):
 - Bricks B: 18 to 62 tiles
@@ -69,7 +69,7 @@ Each row string must be exactly 13 characters. Verify every rule silently before
 A valid EXAMPLE layout (counts: 21 bricks, 6 steel, 0 water, 0 ice, 4 bushes; every spawn is open and all areas are reachable). Do NOT copy it; use it only to see the structure and make a clearly different map for the requested theme:
 {"rows":[".............","..BBB...BBB..",".............","..S.......S..",".............","...T.....T...","..BB.....BB..",".............","..S.......S..",".............","....B...B....",".............","..T.......T..",".............","...S.....S...","....BBBBB....","....BBEBB...."]}
 
-Extra clarity for the counts: count every row from 0 to 16 and count characters 0..12 in each row. Keep steel <= 16 and water <= 10 so the board cannot be split into disconnected rooms; never let water or steel form a closed loop or cut a spawn off from the rest of the map. Keep several wide open lanes from the top row to row 14.
+Extra clarity for the counts: count every row from 0 to 16 and count characters 0..12 in each row. Keep steel <= 16 so steel cannot split the board into disconnected rooms; never let steel form a closed loop or cut a spawn off from the rest of the map. Water (0 to 10) is counted as passable for reachability because Frost turns it into ice. Keep several wide open lanes from the top row to row 14.
 TXT;
 }
 
@@ -80,7 +80,7 @@ function survival_user_prompt(string $theme, int $seed, int $difficulty): string
         . "Theme hint: {$theme}.\n"
         . "Random seed: {$seed}. Difficulty level: {$difficulty}/10 (higher means a bit denser, keep it fair).\n"
         . "Make the layout clearly different from classic campaign maps: use your own structure, landmarks and terrain mix.\n"
-        . "Before answering, check: fixed rows 15 and 16, empty enemy spawns at row 0 columns 0/6/12, all non-S/W/E tiles reachable from every spawn, every spawn has at least 20 tiles reachable through only ., T and I, and the tile count limits.\n"
+        . "Before answering, check: fixed rows 15 and 16, empty enemy spawns at row 0 columns 0/6/12, all non-S/E tiles reachable from every spawn (water W counts as passable), every spawn has at least 20 tiles reachable through only ., T, I and W, and the tile count limits.\n"
         . 'Respond with JSON only: {"rows":[...]}';
 }
 
@@ -158,10 +158,12 @@ function validate_survival_map($rows): array
     if ($stats['ice'] < 0 || $stats['ice'] > 14) $errors[] = "ice count {$stats['ice']} outside 0-14";
     if ($stats['bush'] < 0 || $stats['bush'] > 14) $errors[] = "bush count {$stats['bush']} outside 0-14";
 
+    // Water counts as passable for reachability because the Frost bonus freezes all water
+    // into walkable ice; only steel and the eagle permanently divide the map.
     $nonHard = 0;
     for ($r = 0; $r < MAP_ROWS; $r++) {
         for ($c = 0; $c < MAP_COLS; $c++) {
-            if (!in_array($grid[$r][$c], ['S', 'W', 'E'], true)) {
+            if (!in_array($grid[$r][$c], ['S', 'E'], true)) {
                 $nonHard++;
             }
         }
@@ -169,7 +171,7 @@ function validate_survival_map($rows): array
     $stats['non_hard'] = $nonHard;
 
     $flood = static function (int $startR, int $startC, bool $hardOnly) use ($grid): int {
-        $blocked = $hardOnly ? ['S', 'W', 'E'] : ['B', 'S', 'W', 'E'];
+        $blocked = $hardOnly ? ['S', 'E'] : ['B', 'S', 'E'];
         $seen = array_fill(0, MAP_ROWS * MAP_COLS, false);
         $stack = [[$startR, $startC]];
         $seen[$startR * MAP_COLS + $startC] = true;
@@ -193,10 +195,10 @@ function validate_survival_map($rows): array
 
     $hardSpawns = array_merge(MAP_ENEMY_SPAWNS, [MAP_PLAYER_SPAWN]);
     foreach ($hardSpawns as [$r, $c]) {
-        if ($grid[$r][$c] === 'S' || $grid[$r][$c] === 'W' || $grid[$r][$c] === 'E') continue;
+        if ($grid[$r][$c] === 'S' || $grid[$r][$c] === 'E') continue;
         $reached = $flood($r, $c, true);
         if ($reached !== $nonHard) {
-            $errors[] = "from spawn row $r col $c only $reached of $nonHard non-S/W/E tiles are reachable (walled off area)";
+            $errors[] = "from spawn row $r col $c only $reached of $nonHard non-S/E tiles are reachable (walled off area)";
         }
     }
     $openSpawns = array_merge(MAP_ENEMY_SPAWNS, [MAP_PLAYER_SPAWN, MAP_ALLY_SPAWN]);

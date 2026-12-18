@@ -5,10 +5,10 @@
 // Run: node scripts/check-levels.mjs
 import { LEVELS, GRID, ROWS, ENEMY_SPAWNS, parseLevel } from "../web/js/levels.js";
 
-// Steel, water and the eagle block enemy tanks for good.
-const HARD = new Set(["S", "W", "E"]);
-// Bricks stop movement but can be shot open, so they count as reachable for enemies.
-const TANK_SOLID = new Set(["B", "S", "W", "E"]);
+// Steel and the eagle block permanently; water counts as passable because Frost turns it into ice.
+const HARD = new Set(["S", "E"]);
+// Bricks can be shot open; water is passable via Frost -> ice. Only bricks/steel/eagle block open area.
+const OPEN_BLOCKED = new Set(["B", "S", "E"]);
 // A spawn must open onto at least this many free tiles without shooting bricks.
 const MIN_OPEN_AREA = 30;
 
@@ -54,7 +54,7 @@ LEVELS.forEach((rows, index) => {
   const report = [];
   for (const spawn of ENEMY_SPAWNS) {
     const hardReach = flood(grid, spawn, HARD);
-    const openReach = flood(grid, spawn, TANK_SOLID);
+    const openReach = flood(grid, spawn, OPEN_BLOCKED);
     const label = `(${spawn.row},${spawn.col})`;
     if (hardReach.size !== nonHard) {
       console.error(`FAIL level ${index + 1}: enemy spawn ${label} reaches ${hardReach.size}/${nonHard} playable tiles (walled off)`);

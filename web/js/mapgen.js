@@ -5,7 +5,8 @@ import { GRID, ROWS, ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN } from "./levels.js"
 export const BASE_ROW_15 = "....BBBBB....";
 export const BASE_ROW_16 = "....BBEBB....";
 const ALLOWED = new Set(".BSWTIE".split(""));
-const HARD = new Set(["S", "W", "E"]);
+// Water counts as passable for reachability because the Frost bonus turns it into ice.
+const HARD = new Set(["S", "E"]);
 
 export const MAP_THEMES = [
   "river crossing with narrow bridges",
@@ -85,7 +86,7 @@ export function validateSurvivalRows(input) {
     const reached = flood(rows, s.row, s.col, HARD);
     if (reached !== nonHard) errors.push(`from spawn ${s.row},${s.col} ${reached}/${nonHard} tiles reachable`);
   }
-  const openBlocked = new Set(["B", "S", "W", "E"]);
+  const openBlocked = new Set(["B", "S", "E"]); // W passable (Frost turns water to ice)
   for (const s of [...ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN]) {
     if (rows[s.row][s.col] !== ".") continue;
     const open = flood(rows, s.row, s.col, openBlocked);
