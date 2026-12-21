@@ -24,6 +24,11 @@ for (const [label, pattern] of [
   if (!m) errors.push(`index.html missing versioned ${label}?v=...`);
   else if (m[1] !== version) errors.push(`index.html ${label}?v=${m[1]} != ${version}`);
 }
+const installLink = /<a[^>]*id="install-app"[^>]*href="([^"]+)"/.exec(index);
+if (!installLink) errors.push("index.html missing #install-app download link");
+else if (!installLink[1].includes(`BattleCity-v${version}.apk`)) {
+  errors.push(`index.html #install-app link ${installLink[1]} does not point at BattleCity-v${version}.apk`);
+}
 
 const dir = path.join(root, "web/js");
 for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".js")).sort()) {

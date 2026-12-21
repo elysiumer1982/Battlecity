@@ -172,8 +172,39 @@ main {
 /* The menu is the hub: login and the score search live there, not on the play screen. */
 body.in-game #account,
 body.in-game #scores-panel,
+body.in-game #install-wrap,
 body.in-game .keys {
   display: none;
+}
+
+#install-wrap {
+  margin: 10px 0 0;
+}
+#install-wrap[hidden] {
+  display: none;
+}
+#install-app {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 9px;
+  border: 1px solid #2a6ab5;
+  background: #1d3a53;
+  color: #e3f2fd;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  -webkit-tap-highlight-color: transparent;
+}
+#install-app:hover {
+  background: #254c6e;
+}
+#install-app:focus-visible {
+  outline: 2px solid #90caf9;
+  outline-offset: 2px;
 }
 
 button {
@@ -676,7 +707,7 @@ button {
 .community-btns button.community-delete { background: #5a2323; color: #ffcdd2; border: 1px solid #7b3030; }
 .editor-bonus-help { margin: 0 0 9px; font-size: 11px; line-height: 1.45; color: #78909c; }
 .editor-bonus-grid, .editor-enemy-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; }
-.editor-enemy-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.editor-enemy-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .editor-bonus-field {
   display: flex;
   flex-direction: column;

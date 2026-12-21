@@ -1,4 +1,4 @@
-import { TILE, GRID, ROWS, PLAYER_SPAWN, ALLY_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js?v=0.18.1";
+import { TILE, GRID, ROWS, PLAYER_SPAWN, ALLY_SPAWN, ENEMY_SPAWNS, BASE_RING, EAGLE, LEVELS, parseLevel } from "./levels.js?v=0.19.0";
 
 export const FIELD_W = GRID * TILE;
 export const FIELD_H = ROWS * TILE;
@@ -38,12 +38,14 @@ export const BASE_FALL_TIME = 2.6;
 const ICE_SLIDE = 0.32;
 // How long the defending ally holds a sidestep cell after dodging an incoming shell.
 const ALLY_DODGE_HOLD = 1.35;
-const SPEED = { player: 48, ally: 44, basic: 26, fast: 58, armor: 26 };
-const HP = { basic: 1, fast: 1, armor: 4 };
-const POINTS = { basic: 100, fast: 200, armor: 400 };
-const BULLET_SPEED = { player: 120, ally: 120, basic: 80, fast: 100, armor: 80 };
+const SPEED = { player: 48, ally: 44, basic: 26, fast: 58, armor: 26, armata: 20 };
+const HP = { basic: 1, fast: 1, armor: 4, armata: 3 };
+const POINTS = { basic: 100, fast: 200, armor: 400, armata: 400 };
+const BULLET_SPEED = { player: 120, ally: 120, basic: 80, fast: 100, armor: 80, armata: 80 };
 // cumulative odds for basic / fast; the rest are armor. Stage 1 is mostly basic tanks.
 const TYPE_MIX = [[0.7, 0.9], [0.5, 0.8], [0.4, 0.7]];
+// Rare Armata heavy tank chance per stage in campaign/survival (custom maps use enemyCounts).
+const ARMATA_CHANCE = [0.05, 0.06, 0.07];
 // every 3rd enemy (kills 3, 6, 9, 12, 15, 18) carries a power-up: 6 drops per stage
 const DROP_AT = new Set([3, 6, 9, 12, 15, 18]);
 // Power-ups stay on the field for 24 seconds by default (twice the original 12 s lifetime).
@@ -81,8 +83,8 @@ export function normalizeBonusSpawns(raw) {
 }
 
 // Custom maps store counts for each enemy type; the total is their sum (1-100 enemies).
-export const ENEMY_TYPES = ["basic", "fast", "armor"];
-export const DEFAULT_ENEMY_COUNTS = Object.freeze({ basic: 14, fast: 4, armor: 2 });
+export const ENEMY_TYPES = ["basic", "fast", "armor", "armata"];
+export const DEFAULT_ENEMY_COUNTS = Object.freeze({ basic: 14, fast: 4, armor: 2, armata: 0 });
 export const ENEMY_COUNT_MIN_TOTAL = 1;
 export const ENEMY_COUNT_MAX_TOTAL = 100;
 
@@ -120,6 +122,7 @@ export const HELP = {
     { kind: "basic", name: "BASIC", text: "SLOW, 1 HIT, 100 PTS" },
     { kind: "fast", name: "FAST", text: "QUICK, 1 HIT, 200 PTS" },
     { kind: "armor", name: "ARMOR", text: `${HP.armor} HITS, ${POINTS.armor} PTS` },
+    { kind: "armata", name: "ARMATA", text: "BIG RED, 3HP, BREAKS & SHOOTS ALLIES" },
   ],
 };
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -258,7 +261,7 @@ export class Game {
       this.enemyRoster = Array.from({ length: TOTAL_ENEMIES }, () => this.pickType());
       this.stageEnemyTotal = TOTAL_ENEMIES;
     }
-    this.remainingByType = { basic: 0, fast: 0, armor: 0 };
+    this.remainingByType = { basic: 0, fast: 0, armor: 0, armata: 0 };
     for (const type of this.enemyRoster) this.remainingByType[type] += 1;
     this.frozen = 0;
     this.shovelTimer = 0;
@@ -1118,7 +1121,7 @@ export class Game {
     return this.bullets.filter((b) => b.owner === owner).length;
   }
 
-  fire(t) {
+  fire(t, options = {}) {
     const star = t.team === "player" ? Math.max(0, Math.min(STAR_MAX, t.star || 0)) : 0;
     // Star 2 allows two shells in flight; star 3/4 fires a single red piercing shell.
     const max = star === 2 ? 2 : 1;
@@ -1130,6 +1133,7 @@ export class Game {
     this.bullets.push({
       x: cx + dx * (TANK / 2), y: cy + dy * (TANK / 2), dir: t.dir, owner: t,
       speed, level: star, red: star >= 3, breakSteel: star >= 4, dead: false,
+      friendlyFire: Boolean(options.friendlyFire),
     });
     this.emit("shot", { owner: t.type, level: star, red: star >= 3 });
     return true;
@@ -1142,6 +1146,27 @@ export class Game {
     }
     if (this.frozen > 0) return;
     for (const e of this.enemies) {
+      if (e.type === "armata") {
+        if (!Number.isFinite(e.broken)) e.broken = 0;
+        if (!Number.isFinite(e.breakTimer)) e.breakTimer = 3 + this.rng() * 2;
+        if (e.broken > 0) {
+          e.broken -= dt;
+          if (e.broken <= 0) {
+            e.broken = 0;
+            e.breakTimer = 3 + this.rng() * 2;
+            e.turn = 0;
+            e.cooldown = 0.4;
+          }
+          continue; // stopped and silent while broken; renderer draws smoke
+        }
+        e.breakTimer -= dt;
+        if (e.breakTimer <= 0) {
+          e.broken = 1.6 + this.rng() * 0.9;
+          e.slide = 0;
+          e.moveTimer = 0;
+          continue;
+        }
+      }
       e.cooldown -= dt;
       e.turn -= dt;
       if (e.turn <= 0) {
@@ -1153,10 +1178,47 @@ export class Game {
         e.turn = 0.3 + this.rng() * 0.5;
       }
       if (e.cooldown <= 0) {
-        this.fire(e);
+        const rogue = e.type === "armata" && this.armataShootsAlly(e);
+        if (!rogue) this.fire(e);
         e.cooldown = 1.2 + this.rng() * 1.6;
       }
     }
+  }
+
+  // ARMATA sometimes turns and fires at another enemy tank (friendly fire).
+  armataAllyTarget(e) {
+    const allies = this.enemies.filter((o) => o.alive && o !== e);
+    if (!allies.length) return null;
+    const er = Math.round(e.y / TILE), ec = Math.round(e.x / TILE);
+    for (const o of allies) {
+      const or = Math.round(o.y / TILE), oc = Math.round(o.x / TILE);
+      if (or !== er && oc !== ec) continue;
+      let clear = true;
+      if (or === er) {
+        const a = Math.min(oc, ec), b = Math.max(oc, ec);
+        for (let c = a + 1; c < b; c++) {
+          if (SOLID_BULLET.has(this.grid[er][c])) { clear = false; break; }
+        }
+      } else {
+        const a = Math.min(or, er), b = Math.max(or, er);
+        for (let r = a + 1; r < b; r++) {
+          if (SOLID_BULLET.has(this.grid[r][ec])) { clear = false; break; }
+        }
+      }
+      if (clear) return o;
+    }
+    return allies[Math.floor(this.rng() * allies.length)];
+  }
+
+  armataShootsAlly(e) {
+    if (e.type !== "armata" || this.rng() >= 0.32) return false;
+    const target = this.armataAllyTarget(e);
+    if (!target) return false;
+    const dx = target.x - e.x, dy = target.y - e.y;
+    if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return false;
+    e.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
+    this.fire(e, { friendlyFire: true });
+    return true;
   }
 
   updateBullets(dt) {
@@ -1281,6 +1343,10 @@ export class Game {
   }
 
   bulletTankHit(b) {
+    if (b.friendlyFire) {
+      const ally = this.enemies.find((e) => e.alive && e !== b.owner && hits(b.x, b.y, BULLET, e.x, e.y, TANK));
+      if (ally) return ally;
+    }
     const targets = b.owner.team === "player" ? this.enemies : this.alivePlayers();
     return targets.find((t) => t.alive && hits(b.x, b.y, BULLET, t.x, t.y, TANK)) || null;
   }
@@ -1362,13 +1428,16 @@ export class Game {
     this.enemies.push({
       type, team: "enemy", x, y, dir: 2, hp: HP[type], alive: true, moveTimer: 0,
       cooldown: 1 + this.rng() * 1.5, turn: 0.5, flash: 0, drop: DROP_AT.has(this.spawned),
-      slide: 0, slideDir: 0,
+      slide: 0, slideDir: 0, broken: 0,
+      breakTimer: type === "armata" ? 3 + this.rng() * 2 : 0,
     });
     this.spawnTimer = SPAWN_GAP;
   }
 
   pickType() {
-    const [basicMax, fastMax] = TYPE_MIX[Math.min(this.stage, TYPE_MIX.length - 1)];
+    const stage = Math.min(this.stage, TYPE_MIX.length - 1);
+    if (this.rng() < (ARMATA_CHANCE[stage] ?? 0)) return "armata";
+    const [basicMax, fastMax] = TYPE_MIX[stage];
     const r = this.rng();
     if (r < basicMax) return "basic";
     return r < fastMax ? "fast" : "armor";

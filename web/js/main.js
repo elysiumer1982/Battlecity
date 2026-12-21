@@ -1,13 +1,13 @@
-import { Game } from "./game.js?v=0.18.1";
-import { Menu } from "./menu.js?v=0.18.1";
-import { render, W, H } from "./render.js?v=0.18.1";
-import { Effects } from "./fx.js?v=0.18.1";
-import * as audio from "./audio.js?v=0.18.1";
-import * as haptics from "./haptics.js?v=0.18.1";
-import { initAccount, checkRun, isEndPromptOpen } from "./account.js?v=0.18.1";
-import { initScores, openScores } from "./scores.js?v=0.18.1";
-import { initEditor, openEditor, closeEditor, isEditorOpen } from "./editor.js?v=0.18.1";
-import { fetchSurvivalMap } from "./survival.js?v=0.18.1";
+import { Game } from "./game.js?v=0.19.0";
+import { Menu } from "./menu.js?v=0.19.0";
+import { render, W, H } from "./render.js?v=0.19.0";
+import { Effects } from "./fx.js?v=0.19.0";
+import * as audio from "./audio.js?v=0.19.0";
+import * as haptics from "./haptics.js?v=0.19.0";
+import { initAccount, checkRun, isEndPromptOpen } from "./account.js?v=0.19.0";
+import { initScores, openScores } from "./scores.js?v=0.19.0";
+import { initEditor, openEditor, closeEditor, isEditorOpen } from "./editor.js?v=0.19.0";
+import { fetchSurvivalMap } from "./survival.js?v=0.19.0";
 
 const canvas = document.getElementById("screen");
 const ctx = canvas.getContext("2d");
@@ -32,6 +32,10 @@ const helpBtn = document.getElementById("help");
 const pauseBtn = document.getElementById("pause");
 const gameBar = document.getElementById("gamebar");
 const scoresPanel = document.getElementById("scores-panel");
+const installWrap = document.getElementById("install-wrap");
+if (installWrap && window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) {
+  installWrap.hidden = true; // the APK itself does not need an install link
+}
 const coarse = window.matchMedia("(pointer: coarse)").matches;
 
 let paused = false;

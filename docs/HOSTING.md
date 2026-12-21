@@ -204,8 +204,9 @@ Whenever a feature changes what is deployed, update the pipeline and this docume
   `Cache-Control: max-age=31536000` even though `web/.htaccess` asks for `no-cache`; `index.html`
   is `no-cache`. Every relative ES-module import in `web/js/*.js` and the `<link>`/`<script>`
   queries in `web/index.html` therefore carry `?v=<version>`. Bump `package.json`,
-  `web/js/version.js`, `web/index.html`, every module import query and README/tag examples
-  together; run `node scripts/check-version.mjs` (also run in the Android workflow).
+  `web/js/version.js`, `web/index.html` (including the `#install-app` APK download link), every
+  module import query and README/tag examples together; run `node scripts/check-version.mjs`
+  (also run in the Android workflow).
 - **Pipeline changes**: validate with `-DryRun`, `php -l scripts/hosting/*.php`, an install test
   on a staging database/host, and update the M13 entry in `docs/PLAN.md`.
 - **Moving hosts**: run `install-hosting.ps1` on the new host, then `migrate-users.ps1`, then
@@ -223,7 +224,8 @@ Whenever a feature changes what is deployed, update the pipeline and this docume
   or DB migrations are needed. Deploy `api/src/EditorMaps.php`, `api/index.php`, `api/mcp.php`
   and the updated web client assets; verify `/api/maps/custom/generate` with a description and
   check MCP `tools/list` includes the three editor tools. The endpoint returns `/api/maps/custom/generate`
-  map rows plus generated `enemyCounts`, `bonusRates`, `bonusLifetime` and `bonusSpawns`.
+  map rows plus generated `enemyCounts` (basic/fast/armor/armata), `bonusRates`, `bonusLifetime`
+  and `bonusSpawns`.
 - Sign up / sign in on the site, save a score, leaderboard updates.
 - `POST <PUBLIC_URL>/api/maps/survival` returns valid rows (`meta.source` = `ai` with a configured
   `map_ai.key`, otherwise `fallback`); the MCP endpoint answers `initialize`/`tools/list` with the

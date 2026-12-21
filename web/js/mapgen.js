@@ -1,6 +1,6 @@
 // Survival map validation and an offline procedural fallback. The same rules are enforced
 // by the PHP API/LLM validator (api/src/Maps.php) and by scripts/check-levels.mjs.
-import { GRID, ROWS, ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN } from "./levels.js?v=0.18.1";
+import { GRID, ROWS, ENEMY_SPAWNS, PLAYER_SPAWN, ALLY_SPAWN } from "./levels.js?v=0.19.0";
 
 export const BASE_ROW_15 = "....BBBBB....";
 export const BASE_ROW_16 = "....BBEBB....";
