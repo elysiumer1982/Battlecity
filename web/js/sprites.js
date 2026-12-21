@@ -59,6 +59,25 @@ const ARMOR_HALF = [
   "xxxx..kk",
 ];
 
+// ARMATA: big red heavy tank with wide 4px tracks, bulky hull and a thick 4px barrel.
+const ARMATA_HALF = [
+  "......mm",
+  "......gg",
+  "......gg",
+  "..kkkkgg",
+  "xxBBBBcc",
+  "xxBBBBcc",
+  "xxBBBBcd",
+  "uuBBBBch",
+  "uuBBBBch",
+  "uuBBBBcd",
+  "uuBBBBcc",
+  "uuBBBBcc",
+  "uuBBBBBB",
+  "xx.BBbbb",
+  "xx..kkkk",
+];
+
 const EAGLE_HALF = [
   ".......k",
   "......kY",
@@ -80,6 +99,7 @@ const TANK_PALETTE = {
   basic: { k: "#111111", u: "#333333", B: "#a3a3a3", b: "#6e6e6e", c: "#d8d8d8", d: "#555555", h: "#ffffff", g: "#444444", m: "#6b6b6b", T: "#4a4a4a", t: "#7a7a7a" },
   fast: { k: "#111111", u: "#3a3f44", B: "#e4e9ee", b: "#98a3ad", c: "#ffffff", d: "#6b747c", h: "#ffffff", g: "#3f4a52", m: "#6b747c", T: "#5a646c", t: "#8f99a2" },
   armor: { k: "#0f1a0a", u: "#23301a", B: "#6f9a3c", b: "#3f5e22", c: "#a8d46a", d: "#2f4718", h: "#d9f0b0", g: "#2c3d19", m: "#44602f", T: "#35491f", t: "#557a2a" },
+  armata: { k: "#220606", u: "#4a0d0d", B: "#c62828", b: "#7f1d1d", c: "#ef5350", d: "#8e1b1b", h: "#ffcdd2", g: "#333333", m: "#666666", T: "#6b1414", t: "#b71c1c" },
 };
 const DAMAGED_BODY = { armor2: "#557a2a", armor1: "#3d5a20" };
 const DAMAGED_TURRET = { armor2: "#6a8f3a", armor1: "#4d6f2a" };
@@ -105,6 +125,7 @@ const TANK_UP = {
   basic: buildUp(TANK_HALF),
   fast: buildUp(FAST_HALF),
   armor: buildUp(ARMOR_HALF),
+  armata: buildUp(ARMATA_HALF),
 };
 const EAGLE_UP = buildUp(EAGLE_HALF);
 
@@ -146,7 +167,7 @@ function cached(key, make) {
   return cache.get(key);
 }
 
-// type: player | basic | fast | armor; hp: remaining hits (armor only); star: player upgrade 0-4
+// type: player | ally | basic | fast | armor | armata; hp: remaining hits (armor/armata); star: player upgrade 0-4
 export function tankSprite(type, dir, frame = 0, star = 0, hp = 1) {
   const key = `tank|${type}|${dir}|${frame}|${star}|${hp}`;
   return cached(key, () => {
@@ -157,6 +178,11 @@ export function tankSprite(type, dir, frame = 0, star = 0, hp = 1) {
       palette.c = DAMAGED_TURRET[stage];
       palette.b = "#2f4718";
     }
+    if (type === "armata" && hp <= 2) {
+      palette.B = hp <= 1 ? "#7f1414" : "#a71d1d";
+      palette.c = hp <= 1 ? "#b02a2a" : "#d63a3a";
+      palette.b = "#5a1414";
+    }
     if (type === "player") {
       if (star >= 1) palette.g = "#9e9e9e";
       if (star >= 2) palette.g = "#d0d0d0";
@@ -165,7 +191,7 @@ export function tankSprite(type, dir, frame = 0, star = 0, hp = 1) {
         palette.m = "#ffffff";
       }
     }
-    const shape = type === "fast" || type === "armor" ? type : "basic";
+    const shape = type === "fast" || type === "armor" || type === "armata" ? type : "basic";
     const grid = rotate(animateTracks(TANK_UP[shape], frame), dir);
     return paint(grid, palette);
   });

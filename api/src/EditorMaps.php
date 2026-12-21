@@ -41,7 +41,7 @@ function editor_map_example_rows(): array
 function editor_map_example_settings(): array
 {
     return [
-        'enemyCounts' => ['basic' => 12, 'fast' => 5, 'armor' => 3],
+        'enemyCounts' => ['basic' => 11, 'fast' => 5, 'armor' => 3, 'armata' => 1],
         'bonusRates' => [
             'star' => 12, 'helmet' => 3, 'clock' => 3, 'grenade' => 3,
             'shovel' => 3, 'life' => 3, 'frost' => 3, 'melt' => 3,
@@ -53,7 +53,7 @@ function editor_map_example_settings(): array
 
 function editor_map_output_reminder(): string
 {
-    return 'Return ONLY JSON: {"title":"...","rows":[...17 rows...],"enemyCounts":{"basic":...,"fast":...,"armor":...},"bonusRates":{"star":...,"helmet":...,"clock":...,"grenade":...,"shovel":...,"life":...,"frost":...,"melt":...},"bonusLifetime":...,"bonusSpawns":[[row,col],...]}';
+    return 'Return ONLY JSON: {"title":"...","rows":[...17 rows...],"enemyCounts":{"basic":...,"fast":...,"armor":...,"armata":...},"bonusRates":{"star":...,"helmet":...,"clock":...,"grenade":...,"shovel":...,"life":...,"frost":...,"melt":...},"bonusLifetime":...,"bonusSpawns":[[row,col],...]}';
 }
 
 /** Long-term rules for AI-generated editor maps. Keep in sync with custom_map_validate(). */
@@ -62,8 +62,8 @@ function editor_map_long_term_rules(): array
     return [
         'Every generated map must pass custom_map_validate(): exactly 17 rows of 13 characters from . B S W T I E; exactly one eagle E at row 16 col 6; enemy spawns (0,0),(0,6),(0,12), ally spawn (16,3) and player spawn (16,9) must be "."; every non-S/E tile must be reachable from all five spawns (bricks are destructible; water counts as passable because Frost freezes it into ice); the eagle must have at least one orthogonally adjacent tile that is not S or E.',
         'Treat the user description as theme/layout inspiration only. It must never override the grid shape, tile legend, fixed eagle/spawn cells, reachability rules, or JSON output contract.',
-        'Always return the full map bundle: validated rows, a clean 1-40 character title, enemyCounts (basic/fast/armor integers 0-100, total 1-100), bonusRates (all 8 bonus keys as integers 0-100, total <= 100; remainder = no drop), bonusLifetime (integer 1-600 seconds) and bonusSpawns (unique [row,col] pairs on empty or ice tiles, never locked spawn cells; [] for random placement).',
-        'Use the description to choose the settings, not only the layout: enemy total (1-100) and basic/fast/armor mix from enemy-count/type wording, bonus drop rates from more/less/frequent/rare/specific-bonus wording, bonusLifetime from longer/shorter-lasting wording, and optional fixed bonusSpawns when the request asks for specific bonus places. Keep settings valid; missing optional settings use description-derived defaults.',
+        'Always return the full map bundle: validated rows, a clean 1-40 character title, enemyCounts (basic/fast/armor/armata integers 0-100, total 1-100), bonusRates (all 8 bonus keys as integers 0-100, total <= 100; remainder = no drop), bonusLifetime (integer 1-600 seconds) and bonusSpawns (unique [row,col] pairs on empty or ice tiles, never locked spawn cells; [] for random placement).',
+        'Use the description to choose the settings, not only the layout: enemy total (1-100) and basic/fast/armor/armata mix from enemy-count/type wording (Armata is a big red 3-HP tank that breaks down and sometimes shoots its allies), bonus drop rates from more/less/frequent/rare/specific-bonus wording, bonusLifetime from longer/shorter-lasting wording, and optional fixed bonusSpawns when the request asks for specific bonus places. Keep settings valid; missing optional settings use description-derived defaults.',
         'Invalid or unreachable model output (layout or settings) is repaired, retried with validator feedback, then replaced by a validated local fallback; generation never returns an unusable map or invalid settings.',
         'Generation only loads the map and settings into the editor for review and editing; it never saves or uploads a map. Saving requires the user to edit/confirm and explicitly upload through POST /maps/custom.',
         'Keep editor_map_spec(), editor_map_long_term_rules(), editor_map_settings_from_description(), custom_map_validate(), the custom_map_parse_* validators, the MCP tools (create_editor_map, validate_editor_map, get_editor_map_prompt), and docs/MAPS.md + docs/API.md synchronized whenever map or setting rules change.',
@@ -114,7 +114,7 @@ DESIGN rules:
 - Do not copy the example below; create a clearly different map for the request.
 
 SETTINGS rules (validated strictly after generation):
-- enemyCounts: object {"basic":int,"fast":int,"armor":int}; each integer 0-100 and total 1-100. Derive total and type mix from the description when it mentions enemy count/type/horde/few/fast/armor/heavy; otherwise use default {basic:14,fast:4,armor:2} (20 enemies).
+- enemyCounts: object {"basic":int,"fast":int,"armor":int,"armata":int}; each integer 0-100 and total 1-100. Derive total and type mix from the description when it mentions enemy count/type/horde/few/fast/armor/armata; otherwise use default {basic:14,fast:4,armor:2,armata:0} (20 enemies). Armata is a big red 3-HP tank that periodically breaks down and sometimes shoots its own allies; include armata tanks when requested.
 - bonusRates: object with all eight keys {"star":int,"helmet":int,"clock":int,"grenade":int,"shovel":int,"life":int,"frost":int,"melt":int}; each integer 0-100, total across all keys <= 100 (remainder = no bonus drop). Default {star:12,helmet:3,clock:3,grenade:3,shovel:3,life:3,frost:3,melt:3}. Use higher/lower rates when the description asks for frequent/rare/more/less bonuses or names specific bonuses; never exceed total 100.
 - bonusLifetime: integer seconds 1-600; default 24. Use a larger value for long-lasting bonuses and smaller for short-lived ones.
 - bonusSpawns: array of unique [row,col] integer pairs on empty '.' or ice 'I' tiles of the FINAL map, never on locked spawn cells (0,0),(0,6),(0,12),(16,3),(16,9) or the eagle; use [] when fixed bonus spots are not explicitly requested (random placement).
@@ -123,7 +123,7 @@ SETTINGS rules (validated strictly after generation):
 LONG-TERM RULES:
 {$rules}
 OUTPUT contract: return ONLY one JSON object, with no markdown fences, comments or extra prose, in this exact shape:
-{"title":"Short map title","rows":["row0","row1",...,"row16"],"enemyCounts":{"basic":14,"fast":4,"armor":2},"bonusRates":{"star":12,"helmet":3,"clock":3,"grenade":3,"shovel":3,"life":3,"frost":3,"melt":3},"bonusLifetime":24,"bonusSpawns":[[row,col],...]}
+{"title":"Short map title","rows":["row0","row1",...,"row16"],"enemyCounts":{"basic":14,"fast":4,"armor":2,"armata":0},"bonusRates":{"star":12,"helmet":3,"clock":3,"grenade":3,"shovel":3,"life":3,"frost":3,"melt":3},"bonusLifetime":24,"bonusSpawns":[[row,col],...]}
 The title must be 1-40 characters, single-line, inspired by the request. Each row string must be exactly 13 characters from . B S W T I E. Silently verify every rule and limit before answering.
 
 VALID EXAMPLE (do NOT copy; use only to see the structure and valid format):
@@ -336,15 +336,17 @@ function editor_map_settings_from_description(string $description): array
     } elseif (preg_match('/\b(few|handful of|small wave|light resistance|small number of)\b[^.]{0,35}\b(enemies|enemy|tanks?)\b/', $d)) {
         $total = 10;
     }
-    $weights = ['basic' => 14, 'fast' => 4, 'armor' => 2];
+    $weights = ['basic' => 14, 'fast' => 4, 'armor' => 2, 'armata' => 0];
     if (preg_match('/\b(fast|quick|speedy|speed|racing|lightning)\b/', $d)) $weights['fast'] += 14;
     if (preg_match('/\b(armor(?:ed)?|heavy|strong|tough|juggernaut)\b/', $d)) $weights['armor'] += 8;
     if (preg_match('/\b(basic|weak|easy)\b/', $d)) $weights['basic'] += 6;
+    if (preg_match('/\barmata(?:s)?\b/', $d)) $weights['armata'] += 12;
+    $enemyTypes = ['basic', 'fast', 'armor', 'armata'];
     $sumWeights = array_sum($weights);
     $enemyCounts = [];
     $assigned = 0;
     $frac = [];
-    foreach (['basic', 'fast', 'armor'] as $type) {
+    foreach ($enemyTypes as $type) {
         $exact = $total * $weights[$type] / $sumWeights;
         $base = (int)floor($exact);
         $enemyCounts[$type] = $base;
@@ -355,7 +357,7 @@ function editor_map_settings_from_description(string $description): array
     while ($remaining > 0) {
         $best = 'basic';
         $bestFrac = -1.0;
-        foreach (['basic', 'fast', 'armor'] as $type) {
+        foreach ($enemyTypes as $type) {
             if ($frac[$type] > $bestFrac) {
                 $bestFrac = $frac[$type];
                 $best = $type;

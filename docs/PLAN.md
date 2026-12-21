@@ -847,3 +847,21 @@ Validation
     two flexible side columns), 26px cells/3-column compact grid at 981-1180px, and single
     column below 980px using CSS `display: contents` + order to keep mobile order map, AI,
     upload, community, enemies, bonus. Version 0.18.1, layout CDP tests and APK verified.
+- M52: done. Web install link, Armata tank and reworked bonus icons (v0.19.0):
+  * Web menu: added `#install-app` link under the hints pointing at the current release APK
+    (`BattleCity-v0.19.0.apk`), hidden in-game and inside native Capacitor; `check-version.mjs`
+    now also verifies the install link matches the package version; README/HOSTING updated.
+  * Armata enemy: big red sprite (drawn 20px over the 16px tile), 3 HP, slower speed, 400 pts;
+    rare in campaign/survival (5/6/7% per stage) and selectable in editor/AI/API `enemyCounts`
+    (`armata` optional on upload for compatibility, default 0, always returned). Every 3-5 s it
+    breaks down (stops, no shooting, rising gray smoke in renderer) for ~1.6-2.5 s, then resumes;
+    while running it sometimes (32% per shot) turns and fires a friendly-fire orange shell at
+    another enemy tank, which can damage/kill that ally. Added to HUD icons, Help enemy page and
+    editor ENEMIES panel (4 inputs), API validation/docs, AI prompt/long-term rules/heuristics.
+  * Bonus icons: new `web/js/icons.js` `drawPowerupBadge()` shared by battlefield and Help:
+    bullet for Star/firepower, red heart for Life, teal helmet, clock face, green grenade,
+    shovel, blue snowflake for Frost and orange flame for Melt; old letter tiles removed.
+  * Validation: PHP/api-smoke fixtures updated for armata; Node gameplay tests added for Armata
+    stats/breakdown/smoke-stop/ally-shooting/friendly-fire/HUD counts and icons rendering; CDP
+    tests for editor Armata input, AI generated counts, icon screenshots and install link;
+    deployed API/web, live verified and APK v0.19.0 checked.

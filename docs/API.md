@@ -29,9 +29,9 @@ Tokens are random 32 bytes, stored as SHA-256 hashes in `bc_tokens`, and expire 
 | POST | `/scores` | yes | `{"score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign"}` | `201 {"id":1,"rank":1,"username":"..."}` |
 | GET | `/scores` | no | `?limit=10` (1-50), optional `&username=<login>` | `200 {"scores":[{"username":"...","score":1200,"stage":2,"kills":9,"result":"gameover","mode":"campaign","created_at":"...","rank":1}],"username":null}` |
 | POST | `/maps/survival` | no | `{"theme":"...","difficulty":1}` (both optional) | `200 {"ok":true,"rows":["...17 rows..."],"meta":{"source":"ai|fallback","provider":"gemini","model":"...","theme":"...","seed":123,"attempts":1,"stats":{...}}}` |
-| GET | `/maps/custom` | optional | `?limit=24` (1-50) or `?id=1`; Bearer token adds `mine` | `200 {"maps":[{"id":1,"title":"...","author":"...","rows":["...17 rows..."],"bonusRates":{"star":12,"helmet":3,"clock":3,"grenade":3,"shovel":3,"life":3,"frost":3,"melt":3},"bonusSpawns":[[row,col],...],"bonusLifetime":24,"enemyCounts":{"basic":14,"fast":4,"armor":2},"mine":false,"created_at":"..."}]}` or `200 {"map":{...}}`; unknown id `404` |
-| POST | `/maps/custom` | optional | `{"title":"My map","author":"guest","rows":["...17 rows..."],"bonusRates":{...},"bonusSpawns":[[1,1]],"bonusLifetime":45,"enemyCounts":{"basic":3,"fast":2,"armor":1}}` (all settings optional) | `201 {"ok":true,"map":{"id":2,"title":"...","author":"...","rows":[...],"bonusRates":{...},"bonusSpawns":[[1,1]],"bonusLifetime":45,"enemyCounts":{"basic":3,"fast":2,"armor":1},"mine":true,"created_at":"..."}}` |
-| POST | `/maps/custom/generate` | no | `{"description":"frozen lake with 30 fast enemies, frequent star bonuses lasting 45s"}` (1-500 chars) | `200 {"ok":true,"title":"...","rows":["...17 rows..."],"enemyCounts":{"basic":8,"fast":18,"armor":4},"bonusRates":{"star":20,"helmet":4,...},"bonusLifetime":45,"bonusSpawns":[[row,col],...],"meta":{"source":"ai|fallback","provider":"gemini-proxy","model":"...","description":"...","seed":123,"attempts":1,"stats":{...}}}`; invalid/empty/too-long description `422`; rate limit `429` |
+| GET | `/maps/custom` | optional | `?limit=24` (1-50) or `?id=1`; Bearer token adds `mine` | `200 {"maps":[{"id":1,"title":"...","author":"...","rows":["...17 rows..."],"bonusRates":{"star":12,"helmet":3,"clock":3,"grenade":3,"shovel":3,"life":3,"frost":3,"melt":3},"bonusSpawns":[[row,col],...],"bonusLifetime":24,"enemyCounts":{"basic":14,"fast":4,"armor":2,"armata":0},"mine":false,"created_at":"..."}]}` or `200 {"map":{...}}`; unknown id `404` |
+| POST | `/maps/custom` | optional | `{"title":"My map","author":"guest","rows":["...17 rows..."],"bonusRates":{...},"bonusSpawns":[[1,1]],"bonusLifetime":45,"enemyCounts":{"basic":3,"fast":2,"armor":1,"armata":2}}` (all settings optional) | `201 {"ok":true,"map":{"id":2,"title":"...","author":"...","rows":[...],"bonusRates":{...},"bonusSpawns":[[1,1]],"bonusLifetime":45,"enemyCounts":{"basic":3,"fast":2,"armor":1,"armata":2},"mine":true,"created_at":"..."}}` |
+| POST | `/maps/custom/generate` | no | `{"description":"frozen lake with 30 fast enemies, 4 Armata tanks, frequent star bonuses lasting 45s"}` (1-500 chars) | `200 {"ok":true,"title":"...","rows":["...17 rows..."],"enemyCounts":{"basic":8,"fast":18,"armor":4,"armata":4},"bonusRates":{"star":20,"helmet":4,...},"bonusLifetime":45,"bonusSpawns":[[row,col],...],"meta":{"source":"ai|fallback","provider":"gemini-proxy","model":"...","description":"...","seed":123,"attempts":1,"stats":{...}}}`; invalid/empty/too-long description `422`; rate limit `429` |
 | DELETE | `/maps/custom?id=2` (or JSON `{"id":2}`) | yes | owner only | `200 {"ok":true,"deleted":2}`; missing/revoked token `401`; not found or not owned `404` |
 
 ## Validation
@@ -90,18 +90,21 @@ rows) default to `[]` (always random).
 `bonusLifetime` is the optional number of seconds a bonus stays on the map before disappearing,
 an integer `1-600`; missing/null and legacy rows default to `24`.
 
-`enemyCounts` stores per-type enemy counts as integers `0-100` for `basic`, `fast`, and `armor`
-keys with a total of `1-100` enemies. Missing/null and legacy rows default to
-`{"basic":14,"fast":4,"armor":2}` (20 enemies, matching the classic stage-one mix). Custom games
-spawn exactly these counts shuffled per run, show the custom total in the HUD, and end in victory
-after every enemy is destroyed; campaign and survival keep their classic 20-enemy stages.
+`enemyCounts` stores per-type enemy counts as integers `0-100` for `basic`, `fast`, `armor`, and
+`armata` keys with a total of `1-100` enemies. Missing/null and legacy rows default to
+`{"basic":14,"fast":4,"armor":2,"armata":0}` (20 enemies, matching the classic stage-one mix;
+`armata` is optional on upload and defaults to 0 for older clients, but is always returned).
+Armata is a big red 3-HP heavy enemy that periodically breaks down (stops and shows smoke) and
+sometimes fires at another enemy tank. Custom games spawn exactly these counts shuffled per run,
+show the custom total in the HUD, and end in victory after every enemy is destroyed; campaign and
+survival keep their classic 20-enemy stages plus a rare Armata chance by stage.
 
 ### AI-generated editor maps
 
 `POST /maps/custom/generate` accepts a free-form `description` (1-500 characters after control
 characters/whitespace are normalized) and asks the shared `map_ai` provider failover to design a
 workable custom map AND its gameplay settings matching it. The response includes a clean 1-40
-character `title`, validated `rows`, `enemyCounts` (basic/fast/armor counts, total 1-100),
+character `title`, validated `rows`, `enemyCounts` (basic/fast/armor/armata counts, total 1-100),
 `bonusRates` (8 keys `0-100`, total <=100), `bonusLifetime` (1-600 seconds), `bonusSpawns`
 (valid `[row,col]` pairs on empty/ice tiles, `[]` for random) and `meta` (`source: ai|fallback`,
 provider/model, attempts, seed, stats). Invalid model output—layout or settings—is repaired
@@ -132,9 +135,9 @@ Validation:
   water and bush tiles are rejected); invalid entries or tiles return `422`
 - `bonusLifetime` when supplied: an integer `1-600` seconds; strings, non-integers and
   out-of-range values return `422`
-- `enemyCounts` when supplied: a JSON object with all three keys `basic`, `fast`, `armor` as
-  integers `0-100` whose total is `1-100`; lists, strings, non-integers, negatives, missing keys
-  and totals outside `1-100` return `422`
+- `enemyCounts` when supplied: a JSON object with required keys `basic`, `fast`, `armor` and
+  optional `armata` (default 0) as integers `0-100` whose total is `1-100`; lists, strings,
+  non-integers, negatives, missing `basic`/`fast`/`armor` keys and totals outside `1-100` return `422`
 - uploads are rate limited to 20 per 10 minutes per IP (`429` when exceeded)
 - custom maps are community/unranked content: playing one does not submit a score
 

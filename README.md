@@ -10,7 +10,7 @@ The APK is **not** a repository file: it is attached to a GitHub Release, so it 
 repository's file list. Get it here:
 
 - Latest release page: <https://github.com/elysiumer1982/Battlecity/releases/latest>
-- Direct APK (`v0.18.1`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.18.1.apk>
+- Direct APK (`v0.19.0`, release-signed, connected to the live API): <https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.19.0.apk>
 
 On the release page, scroll to **Assets** (the APK is listed there). From `v0.5.0` on the APK is
 signed with a stable release key, so newer versions install straight over older ones. Builds up to
@@ -61,19 +61,19 @@ Choosing Campaign or Survival opens the second-level menu: **1 PLAYER**, **2 PLA
   (1-600, default 24), optional **bonus spawn places** marked on empty or ice tiles with the
   **★ BONUS SPAWN** brush (drops rotate through marked places, falling back to random free tiles
   when none are marked or all are blocked) and **enemy counts** per type (Basic 14, Fast 4,
-  Armor 2 by default; total 1-100 enemies with exact type counts, shuffled per run). Signed-in
+  Armor 2, Armata 0 by default; total 1-100 enemies with exact type counts, shuffled per run). Signed-in
   users can **DELETE** their own community maps near LOAD/PLAY (guest maps cannot be deleted;
   others' maps return 404). The **AI MAP GENERATOR** chat panel accepts any map description (1-500
   chars), asks the shared `map_ai` provider failover for a validated map bundle and loads it into
-  the editor: title, rows, enemy counts (basic/fast/armor), bonus drop rates, bonus lifetime and
+  the editor: title, rows, enemy counts (basic/fast/armor/armata), bonus drop rates, bonus lifetime and
   optional bonus spawn places all reflect the description. The user can then edit the map and
   settings and decides whether to upload it—nothing is saved automatically. Invalid model output
   is repaired, retried with validator feedback, or replaced by a validated local fallback with
   description-derived settings. Invalid or disconnected maps are rejected with the reason; water
   counts as passable during map validation because **Frost** turns it into walkable ice.
-- **HELP**: three pages — modes (Campaign/Survival descriptions), all eight power-ups (Star,
-  Helmet, Clock, Grenade, Shovel, Life, Frost, Melt) and all three enemy tank types (Basic, Fast,
-  Armor).
+- **HELP**: three pages - modes (Campaign/Survival descriptions), all eight power-ups (Star,
+  Helmet, Clock, Grenade, Shovel, Life, Frost, Melt) and all four enemy tank types (Basic, Fast,
+  Armor, Armata).
 - **OPTIONS**: sound on/off and vibration on/off (the vibration row shows `N/A` when the browser
   has no Vibration API). Both choices persist in `localStorage`.
 
@@ -110,9 +110,12 @@ edge while the tank follows the dominant of the four directions; a second finger
 shoots while you hold the stick.
 
 Enemy tanks have distinct silhouettes as well as colors: Basic has a standard hull, Fast has
-slim tracks and a long thin barrel, and Armor has heavy tracks and a wide blocky turret. The
-right HUD shows the 20-enemy roster as type-specific tank icons (Basic, Fast and Armor grouped),
-so you can see each remaining enemy's type.
+slim tracks and a long thin barrel, and Armor has heavy tracks and a wide blocky turret. **Armata**
+is a bigger red heavy tank with 3 HP that appears rarely in campaign/survival and can be chosen in
+editor enemy counts; every 3-5 seconds it breaks down (stops and shows rising gray smoke) and while
+running it sometimes turns and fires at another enemy tank (orange friendly-fire shell). The right
+HUD shows the enemy roster as type-specific tank icons (Basic, Fast, Armor and Armata), so you can
+see each remaining enemy's type.
 
 Gameplay rules: brick walls break, concrete/steel blocks tanks and ordinary shells and is only
 destroyed by a level-4 red Star shell, water stops tanks, bushes hide tanks. On **ice** every tank
@@ -130,6 +133,10 @@ until that tank is destroyed** (losing a life resets only that tank's Star to le
   only by concrete/steel (or the eagle).
 - **Level 4**: the same single red shell, which also passes through and destroys concrete/steel.
 
+Power-up badges use custom icons on the field and Help screen: Star/firepower is a brass bullet,
+Life is a red heart, Helmet a teal helmet, Clock a clock face, Grenade a green grenade, Shovel a
+shovel, Frost a blue snowflake and Melt an orange flame.
+
 Other power-ups: Helmet gives a 10 s shield, Clock freezes enemies for 6 s, Grenade destroys every
 enemy, Shovel turns the base ring to steel for 15 s, **Life** adds one life to the tank that picks it up
 (player or AI ally), **Frost** freezes all water tiles into walkable ice and **Melt** turns all
@@ -141,8 +148,10 @@ destroys opposing shells it meets without slowing down.
 Menu: `Up/Down` select, `Enter/Space` confirm, tap or click an item; in Help `Left/Right` flips
 pages, `Enter/Esc` or the on-screen **BACK** row (same yellow label + tank cursor as Options)
 returns to the previous screen; in Options `Enter` toggles the row. The main menu also shows
-the app version (`APP v0.18.1`) in the bottom-right corner of the canvas. The menu is the hub: the
-sign-in form stays below the canvas on menu screens, **SCORES** opens the scoreboard with its
+the app version (`APP v0.19.0`) in the bottom-right corner of the canvas. The menu is the hub: the
+sign-in form stays below the canvas on menu screens, a web-only **INSTALL ANDROID APP (APK)** link
+sits under the hints and points at the current release APK (hidden in-game and inside the APK),
+**SCORES** opens the scoreboard with its
 search-by-login box (scores are not shown under the main menu itself), and **EDITOR** opens the
 community map editor overlay (BACK TO MENU / Escape while not typing returns to the menu). In a game those panels
 and hints are hidden, the on-screen virtual joystick and FIRE appear on touch devices, and three
@@ -216,7 +225,7 @@ transaction and deletes both temporary scripts afterwards. Re-running is safe.
 Optional post-install hooks (need `GITHUB_TOKEN` in `deploy.env`):
 - `-UpdateApiBaseUrl` sets the repository variable `API_BASE_URL` to the new
   `<PUBLIC_URL>/api/`;
-- `-ReleaseTag v0.18.1` also creates that git tag on the current `main` commit, so GitHub Actions
+- `-ReleaseTag v0.19.0` also creates that git tag on the current `main` commit, so GitHub Actions
   publishes a release-signed APK that points at the new API (push `main` first).
 
 The full pipeline description, verification checklist and the maintenance rule for future

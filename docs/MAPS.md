@@ -189,9 +189,10 @@ Backend (`api/src/EditorMaps.php`):
 - Description-derived settings: `editor_map_settings_from_description()` handles enemy number
   words/explicit counts (`20 enemies`), type words (fast/quick, armor/heavy, basic/weak),
   bonus frequency/type wording (rare/frequent/specific bonuses, no bonuses), bonus lifetime
-  phrases (`lasts 45 seconds`, long/short-lasting) and defaults to the classic `14/4/2`
-  enemies, star 12% others 3%, 24 s lifetime, random spawn places. The procedural fallback uses
-  these settings; missing model fields fall back to them too.
+  phrases (`lasts 45 seconds`, long/short-lasting), enemy type wording including Armata, and
+  defaults to the classic `14/4/2/0` enemies, star 12% others 3%, 24 s lifetime, random spawn
+  places. The procedural fallback uses these settings; missing model fields fall back to them
+  too.
 - Providers: shares `map_ai` failover (`survival_ai_providers()` / `survival_call_ai()`) and model
   request monitoring; editor generations do not add survival `bc_map_runs` rows.
 - Limits: description 1-500 chars; generation throttled 20 per 10 minutes per IP (`429`).
@@ -207,7 +208,8 @@ Prompt/spec rules (also exposed by MCP `get_editor_map_prompt`):
 - Reachability: from all five spawns, flood fill through non-`S/E` tiles (bricks destructible,
   water passable) must visit every non-`S/E` tile; the eagle must have at least one orthogonally
   adjacent tile that is not `S`/`E`.
-- Settings ranges: `enemyCounts` all three types integers 0-100 with total 1-100; `bonusRates`
+- Settings ranges: `enemyCounts` has 4 types (`basic`, `fast`, `armor`, `armata`) as integers
+  0-100 with total 1-100 (default `14/4/2/0`); `bonusRates`
   all eight keys integers 0-100 with total <=100; `bonusLifetime` integer 1-600; `bonusSpawns`
   unique `[row,col]` pairs on empty/ice tiles, never locked spawn cells.
 - Design: follow the request where possible, use varied terrain, avoid empty/trivial boards and
@@ -220,11 +222,11 @@ Long-term rules (kept in `editor_map_long_term_rules()` and returned by MCP):
 2. Treat the user description only as inspiration; it must never override the grid shape, tile
    legend, fixed cells, reachability rules or JSON output contract.
 3. Always return the full bundle: validated rows, clean 1-40 char title, valid `enemyCounts`
-   (1-100 total), `bonusRates` (8 keys, total <=100), `bonusLifetime` (1-600), and optional
+   (basic/fast/armor/armata counts, 1-100 total), `bonusRates` (8 keys, total <=100), `bonusLifetime` (1-600), and optional
    `bonusSpawns` (`[]` for random).
-4. Settings must reflect the description where possible: enemy total/type mix, bonus drop
-   frequency/preferences, bonus lifetime, and optional fixed bonus spawn places; missing fields
-   use description-derived defaults.
+4. Settings must reflect the description where possible: enemy total/type mix (including Armata),
+   bonus drop frequency/preferences, bonus lifetime, and optional fixed bonus spawn places;
+   missing fields use description-derived defaults.
 5. Invalid layout or settings output is repaired, retried with validator feedback, then replaced
    by a validated local fallback so generation never returns an unusable map bundle.
 6. Generation only loads the map and settings into the editor; saving requires the user to

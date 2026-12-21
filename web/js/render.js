@@ -1,6 +1,7 @@
-import { TILE, GRID, ROWS, EAGLE } from "./levels.js?v=0.18.1";
-import { FIELD_W, FIELD_H, TANK, BULLET, TOTAL_ENEMIES, BASE_FALL_TIME } from "./game.js?v=0.18.1";
-import { tankSprite, eagleSprite } from "./sprites.js?v=0.18.1";
+import { TILE, GRID, ROWS, EAGLE } from "./levels.js?v=0.19.0";
+import { FIELD_W, FIELD_H, TANK, BULLET, TOTAL_ENEMIES, BASE_FALL_TIME } from "./game.js?v=0.19.0";
+import { tankSprite, eagleSprite } from "./sprites.js?v=0.19.0";
+import { drawPowerupBadge } from "./icons.js?v=0.19.0";
 
 const OX = 16;
 const OY = 16;
@@ -11,11 +12,6 @@ const C = {
   brick: "#b5532a", brickDark: "#5e2409", steel: "#aab5c0", steelLight: "#dfe7ef", steelDark: "#5d6873",
   water: "#1f4fa0", waterLight: "#6fa6e8", ice: "#d6f0fb", bush: "#2f8a3c", bushDark: "#174d20",
   hud: "#ffffff", player: "#f2c94c",
-};
-const POWER_STYLE = {
-  star: ["#ffd54f", "S"], helmet: ["#4dd0e1", "H"], clock: ["#ffffff", "C"],
-  grenade: ["#ef5350", "G"], shovel: ["#8d6e63", "K"], life: ["#66bb6a", "L"],
-  frost: ["#64b5f6", "F"], melt: ["#ff8a65", "M"],
 };
 
 function text(ctx, str, x, y, color = C.hud, align = "left") {
@@ -109,15 +105,15 @@ function drawField(ctx, game, t) {
   for (const pu of game.powerups) drawPowerup(ctx, pu, t);
   for (const e of game.enemies) {
     const frame = e.moveTimer > 0 ? Math.floor(t * 12) % 2 : 0;
-    const hp = e.type === "armor" ? e.hp : 1;
+    const hp = e.type === "armor" || e.type === "armata" ? e.hp : 1;
     const sprite = tankSprite(e.type, e.dir, frame, 0, hp);
-    if (e.flash > 0) {
-      ctx.globalAlpha = 0.6;
-      ctx.drawImage(sprite, e.x, e.y);
-      ctx.globalAlpha = 1;
-    } else {
-      ctx.drawImage(sprite, e.x, e.y);
-    }
+    const big = e.type === "armata";
+    const size = big ? TILE + 4 : TILE;
+    const off = big ? 2 : 0;
+    if (e.flash > 0) ctx.globalAlpha = 0.6;
+    ctx.drawImage(sprite, e.x - off, e.y - off, size, size);
+    if (e.flash > 0) ctx.globalAlpha = 1;
+    if (big && e.broken > 0) drawArmataSmoke(ctx, e, t);
   }
   for (const tank of game.players()) {
     if (!tank.alive) continue;
@@ -131,6 +127,11 @@ function drawField(ctx, game, t) {
       ctx.fillStyle = "#ff3b30";
       ctx.fillRect(bx, by, BULLET, BULLET);
       ctx.fillStyle = "#ffb199";
+      ctx.fillRect(bx + 1, by + 1, 2, 2);
+    } else if (b.friendlyFire) {
+      ctx.fillStyle = "#ff9800";
+      ctx.fillRect(bx, by, BULLET, BULLET);
+      ctx.fillStyle = "#ffe082";
       ctx.fillRect(bx + 1, by + 1, 2, 2);
     } else {
       ctx.fillStyle = C.hud;
@@ -152,26 +153,41 @@ function drawShield(ctx, p, t) {
   ctx.stroke();
 }
 
+// Broken-down Armata: rising gray smoke puffs over the stopped tank.
+function drawArmataSmoke(ctx, e, t) {
+  const cx = e.x + TILE / 2;
+  for (let i = 0; i < 5; i++) {
+    const phase = (t * 0.9 + i * 0.22) % 1;
+    const sx = cx + Math.sin(t * 3.1 + i * 1.7) * 4;
+    const sy = e.y + 2 - phase * 15;
+    const r = 1.4 + phase * 3.6;
+    ctx.globalAlpha = Math.max(0, 0.82 * (1 - phase));
+    ctx.fillStyle = i % 2 === 0 ? "#eceff1" : "#90a4ae";
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawPowerup(ctx, pu, t) {
   if (pu.ttl < 3 && Math.floor(t * 6) % 2 === 0) return;
-  const [color, glyph] = POWER_STYLE[pu.type];
-  ctx.fillStyle = color;
-  ctx.fillRect(pu.x + 1, pu.y + 1, TILE - 2, TILE - 2);
-  text(ctx, glyph, pu.x + 8, pu.y + 4, "#102a43", "center");
+  drawPowerupBadge(ctx, pu.type, pu.x + 1, pu.y + 1, TILE - 2);
 }
 
 function drawHud(ctx, game, muted) {
   text(ctx, `SCORE ${String(game.score).padStart(6, "0")}`, 4, 4);
   const remaining = game.remainingEnemies;
   const hy = Math.round((H - 240) / 2);
-  const counts = game.remainingByType || { basic: remaining, fast: 0, armor: 0 };
+  const counts = game.remainingByType || { basic: remaining, fast: 0, armor: 0, armata: 0 };
   const icons = {
     basic: tankSprite("basic", 0, 0),
     fast: tankSprite("fast", 0, 0),
     armor: tankSprite("armor", 0, 0),
+    armata: tankSprite("armata", 0, 0),
   };
   const order = [];
-  for (const type of ["basic", "fast", "armor"]) {
+  for (const type of ["basic", "fast", "armor", "armata"]) {
     for (let i = 0; i < (counts[type] || 0); i++) order.push(type);
   }
   const shown = order.slice(0, 20);

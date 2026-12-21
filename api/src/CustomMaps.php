@@ -17,7 +17,7 @@ const CUSTOM_MAP_BONUS_TYPES = ['star', 'helmet', 'clock', 'grenade', 'shovel', 
 const CUSTOM_MAP_BONUS_LIFETIME_DEFAULT = 24;
 const CUSTOM_MAP_BONUS_LIFETIME_MIN = 1;
 const CUSTOM_MAP_BONUS_LIFETIME_MAX = 600;
-const CUSTOM_MAP_ENEMY_TYPES = ['basic', 'fast', 'armor'];
+const CUSTOM_MAP_ENEMY_TYPES = ['basic', 'fast', 'armor', 'armata'];
 const CUSTOM_MAP_ENEMY_COUNT_MAX_TOTAL = 100;
 
 function custom_map_default_bonus_rates(): array
@@ -123,7 +123,7 @@ function custom_map_parse_bonus_lifetime($raw): array
 
 function custom_map_default_enemy_counts(): array
 {
-    return ['basic' => 14, 'fast' => 4, 'armor' => 2];
+    return ['basic' => 14, 'fast' => 4, 'armor' => 2, 'armata' => 0];
 }
 
 /** Coerces stored enemy_counts JSON (or null/legacy maps) into safe basic/fast/armor counts. */
@@ -152,8 +152,8 @@ function custom_map_normalize_enemy_counts($raw): array
 
 /**
  * Strict upload validation for enemyCounts: null/omitted -> classic defaults (14 basic,
- * 4 fast, 2 armor); otherwise an object with all three keys as integers 0-100 whose total
- * is 1-100 enemies.
+ * 4 fast, 2 armor, 0 armata); otherwise an object with basic/fast/armor keys and optional
+ * armata key (default 0) as integers 0-100 whose total is 1-100 enemies.
  */
 function custom_map_parse_enemy_counts($raw): array
 {
@@ -161,12 +161,16 @@ function custom_map_parse_enemy_counts($raw): array
         return ['valid' => true, 'counts' => custom_map_default_enemy_counts(), 'error' => null];
     }
     if (!is_array($raw)) {
-        return ['valid' => false, 'counts' => null, 'error' => 'enemyCounts must be an object with basic, fast and armor counts'];
+        return ['valid' => false, 'counts' => null, 'error' => 'enemyCounts must be an object with basic, fast, armor and armata counts'];
     }
     $counts = [];
     $total = 0;
     foreach (CUSTOM_MAP_ENEMY_TYPES as $type) {
         if (!array_key_exists($type, $raw)) {
+            if ($type === 'armata') {
+                $counts[$type] = 0;
+                continue;
+            }
             return ['valid' => false, 'counts' => null, 'error' => "enemyCounts.$type is required"];
         }
         $v = $raw[$type];

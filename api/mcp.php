@@ -240,7 +240,7 @@ switch ($method) {
                         ['title' => 'Twin canals with steel bunkers', 'rows' => editor_map_example_rows()],
                         editor_map_example_settings()
                     ),
-                    'output_format' => '{"title":"...1-40 chars...","rows":["...13 chars...", ... 17 rows],"enemyCounts":{"basic":14,"fast":4,"armor":2},"bonusRates":{"star":12,"helmet":3,"clock":3,"grenade":3,"shovel":3,"life":3,"frost":3,"melt":3},"bonusLifetime":24,"bonusSpawns":[[row,col],...]}',
+                    'output_format' => '{"title":"...1-40 chars...","rows":["...13 chars...", ... 17 rows],"enemyCounts":{"basic":14,"fast":4,"armor":2,"armata":0},"bonusRates":{"star":12,"helmet":3,"clock":3,"grenade":3,"shovel":3,"life":3,"frost":3,"melt":3},"bonusLifetime":24,"bonusSpawns":[[row,col],...]}',
                 ];
             } elseif ($name === 'validate_editor_map') {
                 $rows = $args['rows'] ?? null;

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BattleCity</title>
   <link rel="icon" href="favicon.ico" type="image/x-icon">
-  <link rel="stylesheet" href="css/style.css?v=0.18.1">
+  <link rel="stylesheet" href="css/style.css?v=0.19.0">
 </head>
 <body class="in-menu">
   <main>
@@ -40,6 +40,7 @@
       <button class="fire" data-fire aria-label="Fire">FIRE</button>
     </div>
     <p class="keys">Arrows / WASD move &middot; Space fire &middot; P pause &middot; T ally mode &middot; M mute &middot; V vibration &middot; Enter restart</p>
+    <p id="install-wrap"><a id="install-app" href="https://github.com/elysiumer1982/Battlecity/releases/latest/download/BattleCity-v0.19.0.apk" target="_blank" rel="noopener" download="BattleCity-v0.19.0.apk">&#8681; INSTALL ANDROID APP (APK)</a></p>
     <section id="account">
       <form id="auth-form" autocomplete="on">
         <input id="username" name="username" placeholder="username" maxlength="20" autocomplete="username">
@@ -104,13 +105,14 @@
                 <h3>ENEMIES</h3>
                 <button id="editor-enemies-reset" type="button">RESET DEFAULTS</button>
               </div>
-              <p class="editor-bonus-help">Choose how many enemies of each type appear on this map (total 1-100). Custom maps end in victory after every enemy is destroyed.</p>
+              <p class="editor-bonus-help">Choose how many enemies of each type appear on this map (total 1-100). Custom maps end in victory after every enemy is destroyed. Armata is a big red 3-HP tank that breaks down and sometimes shoots its allies.</p>
               <div class="editor-enemy-grid" id="editor-enemy-grid">
                 <label class="editor-bonus-field">BASIC<input id="editor-enemy-basic" type="number" min="0" max="100" step="1" inputmode="numeric" value="14"></label>
                 <label class="editor-bonus-field">FAST<input id="editor-enemy-fast" type="number" min="0" max="100" step="1" inputmode="numeric" value="4"></label>
                 <label class="editor-bonus-field">ARMOR<input id="editor-enemy-armor" type="number" min="0" max="100" step="1" inputmode="numeric" value="2"></label>
+                <label class="editor-bonus-field">ARMATA<input id="editor-enemy-armata" type="number" min="0" max="100" step="1" inputmode="numeric" value="0"></label>
               </div>
-              <p id="editor-enemies-status" role="status">Total enemies: 20 (14 basic, 4 fast, 2 armor)</p>
+              <p id="editor-enemies-status" role="status">Total enemies: 20 (14 basic, 4 fast, 2 armor, 0 armata)</p>
             </div>
             <div class="editor-panel" id="editor-bonus-panel">
               <div class="editor-panel-head">
@@ -187,6 +189,6 @@
     </div>
   </div>
   <script src="config.js"></script>
-  <script type="module" src="js/main.js?v=0.18.1"></script>
+  <script type="module" src="js/main.js?v=0.19.0"></script>
 </body>
 </html>

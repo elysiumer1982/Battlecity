@@ -1,23 +1,14 @@
-import { HELP } from "./game.js?v=0.18.1";
-import { APP_VERSION } from "./version.js?v=0.18.1";
-import { W, H } from "./render.js?v=0.18.1";
-import { tankSprite, eagleSprite } from "./sprites.js?v=0.18.1";
+import { HELP } from "./game.js?v=0.19.0";
+import { APP_VERSION } from "./version.js?v=0.19.0";
+import { W, H } from "./render.js?v=0.19.0";
+import { tankSprite, eagleSprite } from "./sprites.js?v=0.19.0";
+import { drawPowerupBadge } from "./icons.js?v=0.19.0";
 
 // Menus are laid out on the classic 256x240 grid and centered vertically on the taller canvas.
 const VY = Math.round((H - 240) / 2);
-import * as audio from "./audio.js?v=0.18.1";
-import * as haptics from "./haptics.js?v=0.18.1";
+import * as audio from "./audio.js?v=0.19.0";
+import * as haptics from "./haptics.js?v=0.19.0";
 
-const POWER_STYLE = {
-  star: ["#ffd54f", "S"],
-  helmet: ["#4dd0e1", "H"],
-  clock: ["#ffffff", "C"],
-  grenade: ["#ef5350", "G"],
-  shovel: ["#8d6e63", "K"],
-  life: ["#66bb6a", "L"],
-  frost: ["#64b5f6", "F"],
-  melt: ["#ff8a65", "M"],
-};
 
 const MAIN_ITEMS = ["CAMPAIGN", "SURVIVAL", "SCORES", "EDITOR", "HELP", "OPTIONS"];
 const MAIN_Y = 86;
@@ -328,14 +319,10 @@ export class Menu {
         ctx.textAlign = "left";
         HELP.powerups.forEach((p, i) => {
           const y = 102 + i * 13;
-          ctx.fillStyle = POWER_STYLE[p.kind][0];
-          ctx.fillRect(24, y, 12, 12);
-          ctx.fillStyle = "#102a43";
-          ctx.font = "bold 8px monospace";
-          ctx.fillText(POWER_STYLE[p.kind][1], 26, y + 2);
-
+          drawPowerupBadge(ctx, p.kind, 24, y, 12);
           ctx.fillStyle = "#e3eaf0";
           ctx.font = "8px monospace";
+          ctx.textAlign = "left";
           ctx.fillText(`${p.name}: ${p.text}`, 42, y + 2);
         });
       } else {
